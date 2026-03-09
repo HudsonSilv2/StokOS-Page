@@ -355,3 +355,133 @@ export async function confirmDelete() {
   await removeProduct(id);
   closeDeleteModal();
 }
+
+export function exportProductsToCSV() {
+  const inventory = getInventory();
+
+  if (!inventory.length) {
+    alert("Não há produtos para exportar.");
+    return;
+  }
+
+  const headers = [
+    "Nome",
+    "Codigo",
+    "Categoria",
+    "Quantidade",
+    "Unidade",
+    "Estoque Minimo",
+    "Data de Entrada",
+    "Observacoes"
+  ];
+
+  const rows = inventory.map((item) => [
+    item.name ?? "",
+    item.code ?? "",
+    item.category ?? "",
+    item.quantity ?? "",
+    item.unit ?? "",
+    item.minStock ?? "",
+    item.date ?? "",
+    item.notes ?? ""
+  ]);
+
+  const csvContent = [headers, ...rows]
+    .map((row) =>
+      row
+        .map((value) => `"${String(value).replace(/"/g, '""')}"`)
+        .join(";")
+    )
+    .join("\n");
+
+  const blob = new Blob(["\uFEFF" + csvContent], {
+    type: "text/csv;charset=utf-8;"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const date = new Date().toISOString().split("T")[0];
+
+  link.href = url;
+  link.download = `stokos-estoque-${date}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export function exportLowStockReportToCSV() {
+  const inventory = getInventory();
+
+  const lowStockItems = inventory
+    .filter((item) => Number(item.quantity) < Number(item.minStock))
+    .map((item) => {
+      const currentQty = Number(item.quantity) || 0;
+      const acceptableQty = Number(item.minStock) || 0;
+      const neededQty = acceptableQty - currentQty;
+
+      return {
+        name: item.name ?? "",
+        code: item.code ?? "",
+        category: item.category ?? "",
+        currentQty,
+        acceptableQty,
+        neededQty,
+        unit: item.unit ?? "",
+        date: item.date ?? "",
+        notes: item.notes ?? ""
+      };
+    });
+
+  if (!lowStockItems.length) {
+    alert("Não há itens em falta ou abaixo do estoque mínimo.");
+    return;
+  }
+
+  const headers = [
+    "Produto",
+    "Codigo",
+    "Categoria",
+    "Quantidade Atual",
+    "Quantidade Aceitavel",
+    "Quantidade para Repor",
+    "Unidade",
+    "Data de Entrada",
+    "Observacoes"
+  ];
+
+  const rows = lowStockItems.map((item) => [
+    item.name,
+    item.code,
+    item.category,
+    item.currentQty,
+    item.acceptableQty,
+    item.neededQty,
+    item.unit,
+    item.date,
+    item.notes
+  ]);
+
+  const csvContent = [headers, ...rows]
+    .map((row) =>
+      row
+        .map((value) => `"${String(value).replace(/"/g, '""')}"`)
+        .join(";")
+    )
+    .join("\n");
+
+  const blob = new Blob(["\uFEFF" + csvContent], {
+    type: "text/csv;charset=utf-8;"
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const date = new Date().toISOString().split("T")[0];
+
+  link.href = url;
+  link.download = `stokos-relatorio-falta-${date}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}

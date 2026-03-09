@@ -11,6 +11,8 @@ import {
   openDeleteModal,
   closeDeleteModal,
   confirmDelete,
+  exportProductsToCSV,
+  exportLowStockReportToCSV,
 } from "./ui.js";
 
 function bindEvents() {
@@ -21,6 +23,8 @@ function bindEvents() {
     btn.addEventListener("click", () => switchView(btn.dataset.view));
   });
 
+  document.getElementById("export-low-stock-btn").addEventListener("click", exportLowStockReportToCSV);
+  document.getElementById("export-products-btn").addEventListener("click", exportProductsToCSV);
   document.getElementById("new-product-header-btn").addEventListener("click", () => {
     switchView("inventory");
     setTimeout(openModal, 50);
@@ -32,6 +36,9 @@ function bindEvents() {
     document.getElementById("filter-category").value = "low";
     filterProducts();
   });
+
+  document.getElementById("mobile-export-btn").addEventListener("click", exportProductsToCSV);
+  document.getElementById("mobile-low-stock-btn").addEventListener("click", exportLowStockReportToCSV);
 
   document.getElementById("search-input").addEventListener("input", filterProducts);
   document.getElementById("filter-category").addEventListener("change", filterProducts);
