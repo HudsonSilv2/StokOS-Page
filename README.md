@@ -66,8 +66,7 @@ O **StokOS** utiliza tecnologias de ponta para garantir performance e baixo cons
 
 | Desktop Preview | Mobile Preview |
 | :---: | :---: |
-| ![Dashboard Desktop](https://via.placeholder.com/600x350?text=Dashboard+Desktop+Preview) | ![Mobile View](https://via.placeholder.com/200x350?text=Mobile+Preview) |
-
+| <img src="https://github.com/user-attachments/assets/a362bcfa-85fb-455d-be0a-96d380add3e3" width="100%" alt="Desktop View"> | <img src="https://github.com/user-attachments/assets/62a78dcd-9e36-413e-b6c4-6d7dbed69642" width="100%" alt="Mobile View"> |
 ---
 
 ## 🚀 Instalação e Execução
