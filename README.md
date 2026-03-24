@@ -1,79 +1,88 @@
-# 📦 StokOS | Gestão Inteligente de Stock
+# 📦 StokOS - Advanced Inventory Management
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Status-Em%20Desenvolvimento-amber?style=for-the-badge" alt="Status">
-  <img src="https://img.shields.io/badge/Versão-1.0.0-stone?style=for-the-badge" alt="Versão">
-  <img src="https://img.shields.io/badge/Licença-MIT-green?style=for-the-badge" alt="Licença">
+  <img src="https://img.shields.io/badge/Status-Pronto_para_Produção-emerald?style=for-the-badge" alt="Status">
+  <img src="https://img.shields.io/badge/Versão-2.0.0-blue?style=for-the-badge" alt="Versão">
+  <img src="https://img.shields.io/badge/React-18.3-cyan?style=for-the-badge" alt="React">
+  <img src="https://img.shields.io/badge/Supabase-Backend-green?style=for-the-badge" alt="Supabase">
 </p>
 
 <p align="center">
-  <strong>Uma Single Page Application (SPA) moderna, leve e responsiva para controlo total de inventário.</strong>
+  <strong>O StokOS evoluiu. De uma simples SPA em Vanilla JS, agora é uma robusta aplicação React equipada com Supabase.</strong>
   <br />
-  Sincronização em tempo real, interface intuitiva e foco em UX.
+  Gestão de Estoque, Dark Mode Nativo, Relatórios CSV e Privacidade Integrada.
 </p>
 
 ---
 
-## 📑 Índice
-- [✨ Funcionalidades](#-funcionalidades)
-- [🛠️ Stack Tecnológica](#️-stack-tecnológica)
-- [📱 Interface](#-interface)
-- [🚀 Instalação e Execução](#-instalação-e-execução)
-- [⚙️ Configuração do Firebase](#️-configuração-do-firebase)
-- [📂 Estrutura do Projeto](#-estrutura-do-projeto)
-- [🚧 Roadmap de Evolução](#-roadmap-de-evolução)
-- [📄 Licença](#-licença)
+## 📑 O Que Há de Novo na v2.0 (Refatoração Completa)
+
+A antiga versão Legacy (Vanilla JS + Firebase) foi inteiramente reescrita utilizando **React, Vite e Tailwind CSS v4**. O backend agora é provido pelo **Supabase**.
+
+### ✨ Principais Funcionalidades Implementadas
+* **Dashboard Analítico Real-time:** Acompanhamento do Capital Total investido e Alertas críticos de estoque da oficina.
+* **Gestão CRUD Avançada:** Formulários dinâmicos baseados no contexto global para edição de Peças.
+* **Painel de Configurações (`/settings`):**
+  * **Modo Escuro (Dark Mode):** Alternância instantânea que protege a visão em ambientes corporativos/oficinas de baixa luminosidade, salvo localmente.
+  * **Modo Privacidade:** Um clique para embaçar (blur) valores e custos financeiros na tela imediatamente.
+  * **Gestor de Categorias e Subcategorias:** Customização total das seleções em um clique direto pelo painel de ambiente.
+  * **Relatórios e Exportação:** Gere planilhas `.csv` em um clique do inventário completo ou de itens com baixo estoque.
+* **Responsive Mobile-First UX:** Cards e controles de lista redesenhados com altíssima taxa de compatibilidade de UI Mobile.
 
 ---
 
-## ✨ Funcionalidades
+## 🛠️ Stack Tecnológica (v2.0)
 
-### 📊 Dashboard Estratégico
-Visão consolidada do seu negócio com métricas de total de produtos, volume em stock e diversidade de categorias, tudo atualizado via `onSnapshot`.
-
-### ⚠️ Inteligência de Inventário
-* **Alertas de Stock Baixo:** Identificação visual imediata para itens abaixo do limite de segurança.
-* **Gestão CRUD Completa:** Adição, edição e remoção de produtos com campos detalhados (SKU, Categoria, Unidade, etc.).
-* **Segurança de Dados:** Modais de confirmação personalizados para evitar exclusões acidentais.
-
-### 🔎 Filtros e Busca
-* Pesquisa global por Nome ou SKU em tempo real.
-* Filtros rápidos por categoria e estado de stock (Crítico/Ok).
-
-### ☁️ Cloud Native
-Integração total com **Firebase Firestore**, garantindo que os seus dados estão seguros e acessíveis de qualquer lugar, em qualquer dispositivo.
-
----
-
-## 🛠️ Stack Tecnológica
-
-O **StokOS** utiliza tecnologias de ponta para garantir performance e baixo consumo de recursos:
-
-| Camada | Tecnologia | Utilização |
+| Camada | Tecnologia | Motivo |
 | :--- | :--- | :--- |
-| **Frontend** | Vanilla JavaScript (ES6+) | Lógica da aplicação e manipulação do DOM. |
-| **Estilização** | Tailwind CSS | Interface moderna com paleta *Stone & Amber*. |
-| **Backend/DB** | Firebase Firestore | Base de Dados NoSQL e Sync em tempo real. |
-| **Ícones** | FontAwesome 6 | Elementos visuais e UI. |
-| **Tipografia** | Google Fonts (Outfit) | Leitura clara e moderna. |
+| **Frontend** | React + Vite | Componentização, performance extrema e HMR. |
+| **Estilização** | Tailwind CSS v4 | Estilização fluida, responsiva e suporte nativo estrutural ao Dark Mode. |
+| **Backend/DB** | Supabase (PostgreSQL) | Banco de Dados relacional, escalável e preparado para RLS (Row Level Security). |
+| **Ícones / UI** | Lucide React | Ícones modernos, minimalistas e vetoriais de baixo peso. |
+| **Testes** | Vitest + RTL | Garantia de qualidade e validação contínua da integração de UI. |
 
----
-
-## 📱 Interface
-
-> [!TIP]
-> **Mobile First:** O sistema é totalmente adaptável. Em dispositivos móveis, o menu lateral converte-se num sistema *slide-in* intuitivo.
-
-| Desktop Preview | Mobile Preview |
-| :---: | :---: |
-| <img src="https://github.com/user-attachments/assets/a362bcfa-85fb-455d-be0a-96d380add3e3" width="100%" alt="Desktop View"> | <img src="https://github.com/user-attachments/assets/62a78dcd-9e36-413e-b6c4-6d7dbed69642" width="100%" alt="Mobile View"> |
 ---
 
 ## 🚀 Instalação e Execução
 
-O projeto foi desenhado para ser estático. Não necessita de compiladores ou servidores complexos.
+### Pré-requisitos
+* Node.js v18+
+* Uma conta no Supabase
 
-### 1. Clonar o Repositório
-```bash
-git clone [https://github.com/seu-utilizador/stokos.git](https://github.com/seu-utilizador/stokos.git)
-cd stokos
+### Passos Locais
+1. **Clone o repositório e instale as dependências:**
+   ```bash
+   git clone [https://github.com/seu-utilizador/stokos.git](https://github.com/seu-utilizador/stokos.git)
+   cd StokOS-Page
+   npm install
+   ```
+
+2. **Configure Variáveis de Ambiente:**
+   Crie um arquivo `.env` contendo as chaves do seu banco:
+   ```env
+   VITE_SUPABASE_URL=sua_url_aqui
+   VITE_SUPABASE_ANON_KEY=sua_key_aqui
+   ```
+
+3. **Inicie a Plataforma:**
+   ```bash
+   npm run dev
+   ```
+
+4. **Rodar os Testes de Integração:**
+   Toda contribuição ou commit validará as camadas unitárias via console local:
+   ```bash
+   npx vitest run
+   ```
+
+---
+
+## 💡 Ideias de Features Futuras (Roadmap Recomendado)
+
+Se você hospedar o StokOS na nuvem e planejar escalá-lo para atender corporações e múltiplos usuários:
+
+1. **Supabase Auth Real (Controle de Nível de Usuário):** Substituir o login atual de Admin hardcoded para integração com Supabase Auth por Email/OTP. Criando controle de acesso (Role Based Access): Mecânicos têm acesso apenas leitura, donos acessam capital investido e balanço.
+2. **Histórico de Movimentações (Logs / Timeline):** Registrar via tabela auxiliar (`inventory_logs`) exatamente QUEM alterou peças listando Entradas e Saídas confirmadas em modo timeline.
+3. **Leitor de Código de Barras Mobile:** Utilizar a liberação de câmera do React para identificar facilmente peças via SKU lidos diretamente pela caixa da mercadoria.
+4. **Alocação Multi-oficinas:** Criação de `store_id` associado ao tenant do Admin para controlar diversas redes e subsidiárias em um único login do StokOS.
+5. **Integração Push / WhatsApp:** Disparar Relatórios de Falta diretamente ao despachador/fornecedor ao toque no WhatsApp integrado aos dados da planilha CSV.
