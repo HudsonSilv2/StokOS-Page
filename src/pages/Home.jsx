@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Database, LogIn, HardDrive, PackageX, TrendingUp, Settings } from 'lucide-react';
+import { Database, LogIn, HardDrive, PackageX, TrendingUp, Settings, ShoppingCart, Pencil, Check, X } from 'lucide-react';
 import ModelSelectorModal from '../components/ModelSelectorModal';
+import CriticalStockModal from '../components/CriticalStockModal';
+import ComandaModal from '../components/ComandaModal';
 import { supabase } from '../supabaseClient';
 import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
 import { useSettings } from '../context/SettingsContext';
@@ -16,6 +18,7 @@ const Home = () => {
     const [loginError, setLoginError] = useState(false);
 
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isComandaOpen, setIsComandaOpen] = useState(false);
     const navigate = useNavigate();
     const { privacyMode } = useSettings();
 
@@ -23,24 +26,78 @@ const Home = () => {
     const [stats, setStats] = useState({
         totalItems: 0,
         totalValue: 0,
-        lowStock: 0
+        lowStock: 0,
+        partsData: [],
+        caixa: { dinheiro: 0, pix: 0, cartao: 0, total: 0, inicial: 0 }
     });
+    const [isCriticalModalOpen, setIsCriticalModalOpen] = useState(false);
+    const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+    const [isEditingCash, setIsEditingCash] = useState(false);
+    const [tempCash, setTempCash] = useState('');
 
     useEffect(() => {
         if (isAuthenticated) {
             const fetchStats = async () => {
-                const { data, error } = await supabase.from('parts').select('valor, quantidade_estoque');
+                const { data, error } = await supabase.from('parts').select('*');
+
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const { data: notasData } = await supabase.from('notas').select('conteudo_recibo').gte('created_at', today.toISOString());
+
+                let cxDinheiro = 0, cxPix = 0, cxCartao = 0, cxTotal = 0;
+
+                const todayIsoStr = today.toISOString().split('T')[0];
+                const { data: caixaData } = await supabase.from('caixa_diario').select('valor_inicial').eq('data', todayIsoStr).maybeSingle();
+                const valorInicialNoBanco = caixaData ? parseFloat(caixaData.valor_inicial) : 0;
+                setTempCash(valorInicialNoBanco.toFixed(2));
+
+                if (notasData) {
+                    notasData.forEach(nota => {
+                        const c = typeof nota.conteudo_recibo === 'string' ? JSON.parse(nota.conteudo_recibo) : nota.conteudo_recibo;
+                        const pgtos = (c.pagamento || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+                        const value = parseFloat(c.total || 0);
+
+                        const activePgtos = pgtos.filter(p => p !== 'FIADO');
+                        if (activePgtos.length === 0) activePgtos.push('DINHEIRO');
+
+                        const splitVal = value / activePgtos.length;
+                        cxTotal += value; // Keep full sale total as Revenue
+
+                        activePgtos.forEach(p => {
+                            if (p === 'DINHEIRO') cxDinheiro += splitVal;
+                            else if (p === 'PIX') cxPix += splitVal;
+                            else if (p === 'CRÉDITO' || p === 'DÉBITO') cxCartao += splitVal;
+                        });
+                    });
+                }
+
                 if (data && !error) {
                     const totalItems = data.length;
                     const totalValue = data.reduce((acc, item) => acc + (parseFloat(item.valor || 0) * parseInt(item.quantidade_estoque || 0, 10)), 0);
-                    const lowStock = data.filter(item => parseInt(item.quantidade_estoque || 0, 10) <= 5).length;
+                    const lowStock = data.filter(item => parseInt(item.quantidade_estoque || 0, 10) < (item.estoque_minimo || 2)).length;
 
-                    setStats({ totalItems, totalValue, lowStock });
+                    setStats({ totalItems, totalValue, lowStock, partsData: data, caixa: { dinheiro: cxDinheiro, pix: cxPix, cartao: cxCartao, total: cxTotal, inicial: valorInicialNoBanco } });
                 }
             };
             fetchStats();
         }
-    }, [isAuthenticated]);
+    }, [isAuthenticated, refreshTrigger]);
+
+    const handleSaveCash = async () => {
+        const todayIso = new Date().toISOString().split('T')[0];
+        const val = parseFloat(tempCash) || 0;
+
+        const { error } = await supabase.from('caixa_diario').upsert({ data: todayIso, valor_inicial: val }, { onConflict: 'data' });
+
+        if (!error) {
+            setStats(prev => ({ ...prev, caixa: { ...prev.caixa, inicial: val } }));
+            setIsEditingCash(false);
+            auditLogger(AUDIT_ACTIONS.DELETE_PART, { note: `Caixa Inicial ajustado para R$ ${val}` });
+        } else {
+            alert('Erro ao salvar caixa inicial: ' + error.message);
+        }
+    };
 
     const handleLogin = (e) => {
         e.preventDefault();
@@ -176,6 +233,76 @@ const Home = () => {
                 {/* Surprise: Quick Analytics Dashboard Widget */}
                 <div className="flex flex-col gap-4 w-full lg:w-[340px]">
 
+                    {/* Caixa Diário */}
+                    <div className="bg-gradient-to-br from-gray-900 to-gray-800 border border-gray-800 rounded-[1.5rem] p-6 shadow-xl shadow-gray-900/20 text-white flex flex-col gap-4 relative overflow-hidden group">
+                        <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl -z-0 pointer-events-none translate-x-1/2 -translate-y-1/2"></div>
+
+                        <div className="flex justify-between items-start relative z-10">
+                            <div>
+                                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1 flex justify-between items-center gap-2">
+                                    <span>Caixa Diário (Físico)</span>
+                                </p>
+
+                                <div className="mt-0 mb-1">
+                                    {isEditingCash ? (
+                                        <div className="flex items-center gap-2 animate-in fade-in slide-in-from-left-2">
+                                            <div className="relative">
+                                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-white/50">R$</span>
+                                                <input
+                                                    type="number"
+                                                    value={tempCash}
+                                                    onChange={e => setTempCash(e.target.value)}
+                                                    className="w-32 bg-white/10 border border-white/20 rounded-xl pl-8 pr-4 py-1.5 text-2xl font-black text-white outline-none focus:border-blue-400 focus:bg-white/20 transition-all font-mono"
+                                                    step="0.01"
+                                                />
+                                            </div>
+                                            <button onClick={handleSaveCash} className="p-2 rounded-xl bg-green-500/20 text-green-400 hover:bg-green-500/40 hover:text-green-300 transition-colors"><Check className="w-5 h-5" /></button>
+                                            <button onClick={() => setIsEditingCash(false)} className="p-2 rounded-xl bg-red-500/20 text-red-400 hover:bg-red-500/40 hover:text-red-300 transition-colors"><X className="w-5 h-5" /></button>
+                                        </div>
+                                    ) : (
+                                        <div className="flex items-center gap-3 group/edit">
+                                            <h3 className="text-4xl font-black text-white tracking-tight cursor-pointer" onClick={() => setIsEditingCash(true)} title="Clique para editar o valor em Caixa">
+                                                {privacyMode ? '****,**' : (stats.caixa.inicial || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                            </h3>
+                                            <button
+                                                onClick={() => setIsEditingCash(true)}
+                                                className="text-gray-400 hover:text-white transition-opacity p-1.5 bg-white/5 hover:bg-white/10 rounded-lg"
+                                                title="Editar Valor do Caixa Físico"
+                                            >
+                                                <Pencil className="w-4 h-4" />
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <p className="text-[10px] text-gray-400 font-bold mt-1 tracking-widest uppercase flex items-center gap-1.5">
+                                    Soma Vendas Hoje: <span className="text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded">{stats.caixa.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 mt-1 relative z-10">
+                            <div className="bg-white/10 rounded-xl p-3 border border-white/5 flex flex-col justify-center items-center">
+                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">D</div>
+                                <div className="text-xs font-bold text-white text-center">
+                                    {privacyMode ? '***' : stats.caixa.dinheiro.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </div>
+                            </div>
+                            <div className="bg-white/10 rounded-xl p-3 border border-white/5 flex flex-col justify-center items-center">
+                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">P</div>
+                                <div className="text-xs font-bold text-white text-center">
+                                    {privacyMode ? '***' : stats.caixa.pix.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </div>
+                            </div>
+                            <div className="bg-white/10 rounded-xl p-3 border border-white/5 flex flex-col justify-center items-center">
+                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">C</div>
+                                <div className="text-xs font-bold text-white text-center">
+                                    {privacyMode ? '***' : stats.caixa.cartao.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div className="bg-white border border-gray-200 rounded-[1.5rem] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.03)] flex items-center gap-5 hover:border-blue-300 hover:shadow-md transition-all group cursor-default">
                         <div className="w-14 h-14 bg-slate-50 rounded-2xl flex items-center justify-center border border-gray-100 text-gray-600 group-hover:bg-blue-50 group-hover:text-blue-600 group-hover:border-blue-100 transition-colors">
                             <Database className="w-6 h-6" />
@@ -202,7 +329,10 @@ const Home = () => {
                         </div>
                     </div>
 
-                    <div className="relative bg-white border border-gray-200 rounded-[1.5rem] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.03)] flex items-center gap-5 overflow-hidden group hover:border-red-300 hover:shadow-md transition-all cursor-default">
+                    <div
+                        onClick={() => setIsCriticalModalOpen(true)}
+                        className="relative bg-white border border-gray-200 rounded-[1.5rem] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.03)] flex items-center gap-5 overflow-hidden group hover:border-red-300 hover:shadow-md transition-all cursor-pointer"
+                    >
                         {stats.lowStock > 0 && <div className="absolute top-0 left-0 w-1.5 h-full bg-red-400"></div>}
 
                         <div className={`w-14 h-14 rounded-2xl flex items-center justify-center border transition-colors ${stats.lowStock > 0 ? 'bg-red-50 border-red-100 text-red-600 group-hover:bg-red-100' : 'bg-slate-50  border-gray-100 text-gray-400'}`}>
@@ -233,6 +363,27 @@ const Home = () => {
                 onClose={handleCloseModal}
                 onSelect={handleModelSelect}
             />
+
+            <CriticalStockModal
+                isOpen={isCriticalModalOpen}
+                onClose={() => setIsCriticalModalOpen(false)}
+                partsData={stats.partsData}
+            />
+
+            <ComandaModal
+                isOpen={isComandaOpen}
+                onClose={() => setIsComandaOpen(false)}
+                onSuccess={() => setRefreshTrigger(prev => prev + 1)}
+            />
+
+            <button
+                onClick={() => setIsComandaOpen(true)}
+                className="fixed bottom-6 right-6 md:bottom-8 md:right-8 w-16 h-16 bg-[#FF3F00] hover:bg-[#E63900] active:scale-95 text-white rounded-2xl shadow-xl shadow-[#FF3F00]/30 flex items-center justify-center transition-all z-40 group"
+                title="Ponto de Venda (Comandas)"
+            >
+                <ShoppingCart className="w-6 h-6 group-hover:scale-110 transition-transform" />
+                <span className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-[10px] font-black px-2 py-0.5 rounded-full border border-yellow-200">POS</span>
+            </button>
         </div>
     );
 };

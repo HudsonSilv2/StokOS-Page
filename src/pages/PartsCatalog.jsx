@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Package, ChevronDown, ChevronUp, Loader2, Plus, Settings } from 'lucide-react';
+import { ArrowLeft, Package, ChevronDown, ChevronUp, Loader2, Plus, Settings, ShoppingCart, AlertTriangle } from 'lucide-react';
 import SearchBar from '../components/SearchBar';
 import PartCard from '../components/PartCard';
 import PartEditorModal from '../components/PartEditorModal';
+import ComandaModal from '../components/ComandaModal';
 import { supabase } from '../supabaseClient';
 import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
 
@@ -25,10 +26,18 @@ const PartsCatalog = () => {
     // CRUD states
     const [isEditorOpen, setIsEditorOpen] = useState(false);
     const [editingPart, setEditingPart] = useState(null);
+    const [isComandaOpen, setIsComandaOpen] = useState(false);
+    const [partToDelete, setPartToDelete] = useState(null);
 
     const fetchParts = async () => {
         setLoading(true);
-        const { data, error } = await supabase.from('parts').select('*').order('categoria', { ascending: true });
+        let queryBuilder = supabase.from('parts').select('*').order('categoria', { ascending: true });
+
+        if (selectedModel !== 'Oficina Geral') {
+            queryBuilder = queryBuilder.or(`modelos_compativeis.cs.{"${selectedModel}"},modelos_compativeis.is.null,modelos_compativeis.eq.{}`);
+        }
+
+        const { data, error } = await queryBuilder;
         if (error) {
             console.error('Erro ao buscar peças:', error);
         } else {
@@ -46,6 +55,7 @@ const PartsCatalog = () => {
     const handleSearch = (term) => {
         setSearchTerm(term);
         const filtered = allData.filter(item =>
+            item.nome?.toLowerCase().includes(term.toLowerCase()) ||
             item.marca?.toLowerCase().includes(term.toLowerCase()) ||
             item.fornecedor?.toLowerCase().includes(term.toLowerCase()) ||
             item.categoria?.toLowerCase().includes(term.toLowerCase()) ||
@@ -72,22 +82,29 @@ const PartsCatalog = () => {
         setIsEditorOpen(true);
     };
 
-    const handleDelete = async (id) => {
-        if (window.confirm('Tem certeza que deseja excluir esta peça detalhada?')) {
-            const { error } = await supabase.from('parts').delete().eq('id', id);
-            if (error) {
-                alert('Erro ao excluir: ' + error.message);
-            } else {
-                fetchParts();
-            }
+    const handleDelete = (id) => {
+        setPartToDelete(id);
+    };
+
+    const confirmDeletePart = async () => {
+        if (!partToDelete) return;
+        const { error } = await supabase.from('parts').delete().eq('id', partToDelete);
+        if (error) {
+            alert('Erro ao excluir: ' + error.message);
+        } else {
+            fetchParts();
         }
+        setPartToDelete(null);
     };
 
     const handleSavePart = async (formData) => {
+        // Remover colunas auto-geradas ou exclusivas do banco
+        const { id, created_at, media_estoque, ...payload } = formData;
+
         if (editingPart) {
             const { error } = await supabase
                 .from('parts')
-                .update(formData)
+                .update(payload)
                 .eq('id', editingPart.id);
 
             if (error) alert('Erro ao atualizar: ' + error.message);
@@ -99,7 +116,7 @@ const PartsCatalog = () => {
             const newId = `pt-${Date.now()}`;
             const { error } = await supabase
                 .from('parts')
-                .insert({ id: newId, ...formData });
+                .insert({ id: newId, ...payload });
 
             if (error) alert('Erro ao inserir: ' + error.message);
             else {
@@ -225,6 +242,52 @@ const PartsCatalog = () => {
                 onSave={handleSavePart}
                 initialData={editingPart}
             />
+
+            <ComandaModal
+                isOpen={isComandaOpen}
+                onClose={() => setIsComandaOpen(false)}
+                onSuccess={() => fetchParts()}
+            />
+
+            <button
+                onClick={() => setIsComandaOpen(true)}
+                className="fixed bottom-6 right-6 md:bottom-8 md:right-8 w-16 h-16 bg-[#FF3F00] hover:bg-[#E63900] active:scale-95 text-white rounded-2xl shadow-xl shadow-[#FF3F00]/30 flex items-center justify-center transition-all z-40 group"
+                title="Ponto de Venda (Comandas)"
+            >
+                <ShoppingCart className="w-6 h-6 group-hover:scale-110 transition-transform" />
+                <span className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-[10px] font-black px-2 py-0.5 rounded-full border border-yellow-200">POS</span>
+            </button>
+
+            {/* Custom Delete Modal */}
+            {partToDelete && (
+                <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
+                    <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl animate-scale-in">
+                        <div className="p-6">
+                            <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mb-4 text-red-600">
+                                <AlertTriangle className="w-6 h-6" />
+                            </div>
+                            <h3 className="text-xl font-black text-gray-900 mb-2 tracking-tight">Excluir Produto</h3>
+                            <p className="text-sm text-gray-500">
+                                Tem certeza? Esta ação apagará permanentemente a peça do estoque. Essa operação não pode ser desfeita.
+                            </p>
+                        </div>
+                        <div className="bg-gray-50 px-6 py-4 flex gap-3 border-t border-gray-100">
+                            <button
+                                onClick={() => setPartToDelete(null)}
+                                className="flex-1 py-2.5 bg-white border border-gray-300 rounded-xl font-bold text-gray-700 hover:bg-gray-50 transition-colors"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                onClick={confirmDeletePart}
+                                className="flex-1 py-2.5 bg-red-600 rounded-xl font-bold text-white hover:bg-red-700 shadow-md shadow-red-600/20 active:scale-95 transition-all"
+                            >
+                                Excluir
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

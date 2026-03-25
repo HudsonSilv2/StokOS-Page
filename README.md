@@ -2,7 +2,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Status-Pronto_para_Produção-emerald?style=for-the-badge" alt="Status">
-  <img src="https://img.shields.io/badge/Versão-2.0.0-blue?style=for-the-badge" alt="Versão">
+  <img src="https://img.shields.io/badge/Versão-3.4.0-blue?style=for-the-badge" alt="Versão">
   <img src="https://img.shields.io/badge/React-18.3-cyan?style=for-the-badge" alt="React">
   <img src="https://img.shields.io/badge/Supabase-Backend-green?style=for-the-badge" alt="Supabase">
 </p>
@@ -15,9 +15,25 @@
 
 ---
 
-## 📑 O Que Há de Novo na v2.0 (Refatoração Completa)
+## 📑 O Que Há de Novo na v3.4 (StokOS ERP Completo)
 
-A antiga versão Legacy (Vanilla JS + Firebase) foi inteiramente reescrita utilizando **React, Vite e Tailwind CSS v4**. O backend agora é provido pelo **Supabase**.
+O StokOS evoluiu de um mero catalogador para um **Sistema de ERP e Ponto de Venda (POS) 100% Funcional**, operando o financeiro da oficina.
+
+### 🌟 Novidades da Versão 3.4
+- **Caixa Diário Interativo (Dashboard):** Widget Home que captura o **Caixa Inicial Físico** (armazenado nativamente no banco de dados via tabela `caixa_diario`) e exibe separadamente as **Somas Automáticas de Vendas do Dia**. Edição in-line e layout mobile-first.
+- **Integração de Múltiplos Pagamentos:** O motor do checkout (Comanda) suporta divisões dinâmicas de contas (PIX + Dinheiro, por exemplo) com leitura imediata pro Analytics.
+- **Acréscimos e Descontos Fiscais:** Acoplagem de campos de (Acrescimos R$ e Descontos R$) calculando trocos e taxas no ato da venda.
+- **Persistência do Histórico de Recibos (Tabela `notas`):** Toda venda gerada produz um snapshot intocável contendo os items, a timestamp e a estrutura fiscal, permitindo consulta vitalícia na aba de configuração.
+- **Reimpressão de Comprovante de Venda:** É possível recuperar qualquer nota antiga a partir de `Configurações > Histórico de Vendas` e imprimir uma via detalhada idêntica à do momento do checkout.
+- **Análise Financeira Avançada:** Uma aba designada agrupa métricas lógicas de lucros segmentadas pelas bandeiras das cobranças (Dinheiro, Cartões, PIX e Vendas Múltiplas).
+- **Lista de Reposição de Estoque Inteligente (Printable HTML):** O exportador pesado `.csv` de estoque crítico foi atualizado para uma view limpa, otimizada para "Control+P", onde cada peça gera um checklist estilizado acompanhando Modelos Compatíveis para auxiliar o mecânico nas compras diárias.
+- **Janelas Modais Tailwind (Custom UI):** As antigas alertas nativas de navegador (`window.confirm`) para exclusão destrutiva de peças ou ações vitais foram refinadas e integradas graficamente à linguagem da UI usando animações Lucide + Glassmorfismo.
+
+---
+
+## 📑 O Que Entrou na Antiga v2.0 (Refatoração Base)
+
+A versão original Legacy (Vanilla JS) foi reescrita utilizando **React, Vite e Tailwind CSS v4**, firmando o Backend provido pelo **Supabase**.
 
 ### ✨ Principais Funcionalidades Implementadas
 * **Dashboard Analítico Real-time:** Acompanhamento do Capital Total investido e Alertas críticos de estoque da oficina.
