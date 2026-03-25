@@ -72,7 +72,7 @@ const Home = () => {
             <div className="flex-1 flex flex-col items-center justify-center bg-slate-50 min-h-screen p-4 animate-fade-in">
                 <div className="w-full max-w-sm bg-white border border-gray-200 rounded-2xl shadow-xl shadow-gray-200/50 p-8 flex flex-col items-center">
 
-                    <img src="/logomotopecas.png" alt="Ailton Moto Peças Logo" className="w-auto h-20 object-contain mb-8 origin-bottom hover:scale-105 transition-transform" />
+                    <img src="/ailtonmotopecas.png" alt="Ailton Moto Peças Logo" className="w-auto h-20 object-contain mb-8 origin-bottom hover:scale-105 transition-transform" />
 
                     <div className="w-full flex flex-col gap-1 text-center mb-8">
                         <h1 className="text-2xl font-black text-gray-900 tracking-tight">
@@ -131,7 +131,7 @@ const Home = () => {
             {/* Header Logado */}
             <div className="w-full max-w-5xl mx-auto flex justify-between items-center mb-10 md:mb-16 animate-fade-in bg-white/50 backdrop-blur-md px-6 py-4 rounded-2xl border border-gray-200 shadow-sm">
                 <div className="flex items-center gap-4">
-                    <img src="/logomotopecas.png" alt="Ailton Moto Peças" className="h-8 object-contain" />
+                    <img src="/ailtonmotopecas.png" alt="Ailton Moto Peças" className="h-16 object-contain" />
                     <div className="h-4 w-px bg-gray-300 hidden sm:block"></div>
                     <span className="text-sm font-bold text-gray-400 hidden sm:block uppercase tracking-wider">Dashboard</span>
                 </div>
