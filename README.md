@@ -59,6 +59,21 @@ A versão original Legacy (Vanilla JS) foi reescrita utilizando **React, Vite e 
 
 ---
 
+## 🗄️ Estrutura do Banco de Dados (Supabase)
+
+O StokOS utiliza as seguintes tabelas principais no PostgreSQL:
+
+*   **`parts` (Estoque Principal):** `id`, `name`, `sku`, `category`, `quantidade_estoque`, `custo`, `preco_venda`, `estoque_minimo`, `estoque_maximo`, `media_estoque`, `modelos_compativeis` (array), `fornecedor_id` (FK), `marca`.
+*   **`suppliers` (Fornecedores):** `id`, `name`, `contact`.
+*   **`motorcycle_models` (Modelos de Moto):** `id`, `name`.
+*   **`marcas` (Marcas de Peças):** `id`, `name`.
+*   **`comandas` (Vendas Ativas/Fechadas):** `id`, `status` (aberta, finalizada, cancelada), `total_value`, `discount`, `addition`, `payment_methods` (JSONB), `created_at`.
+*   **`comanda_items` (Itens da Venda):** `id`, `comanda_id` (FK), `part_id` (FK), `quantidade`, `preco_unitario`, `subtotal`.
+*   **`notas` (Recibos Imutáveis):** `id`, `comanda_id` (FK), `json_receipt` (JSONB contendo o snapshot exato da venda no momento do pagamento).
+*   **`caixa_diario` (Controle Financeiro):** `id`, `date` (único por dia), `initial_value` (Caixa físico inicial).
+
+---
+
 ## 🚀 Instalação e Execução
 
 ### Pré-requisitos
@@ -68,7 +83,7 @@ A versão original Legacy (Vanilla JS) foi reescrita utilizando **React, Vite e 
 ### Passos Locais
 1. **Clone o repositório e instale as dependências:**
    ```bash
-   git clone [https://github.com/seu-utilizador/stokos.git](https://github.com/seu-utilizador/stokos.git)
+   git clone https://github.com/seu-utilizador/stokos.git
    cd StokOS-Page
    npm install
    ```
