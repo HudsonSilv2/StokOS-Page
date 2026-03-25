@@ -1,14 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { X, Search } from 'lucide-react';
 
-const MODELS = [
-    'pop', 'traxx', 'biz', 'factor', 'ybr', '50cc', '70cc', 'today', '99', '2000',
-    'shineray', 'fan125', 'fan150', 'fan160', 'start125', 'start150', 'start160',
-    'titan125', 'titan150', 'titan160', 'xtz', 'xre', 'bross', 'tornado', 'twistter',
-    'lander', 'xlr', 'strada'
-];
+import { useSettings } from '../context/SettingsContext';
 
 const ModelSelectorModal = ({ isOpen, onClose, onSelect }) => {
+    const { motorcycleModels } = useSettings();
     const [searchTerm, setSearchTerm] = useState('');
 
     // Close on Escape key
@@ -28,7 +24,7 @@ const ModelSelectorModal = ({ isOpen, onClose, onSelect }) => {
 
     if (!isOpen) return null;
 
-    const filteredModels = MODELS.filter(m => m.toLowerCase().includes(searchTerm.toLowerCase()));
+    const filteredModels = motorcycleModels.filter(m => m.name.toLowerCase().includes(searchTerm.toLowerCase()));
 
     return (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center">
@@ -77,11 +73,11 @@ const ModelSelectorModal = ({ isOpen, onClose, onSelect }) => {
                         <div className="grid grid-cols-2 gap-3">
                             {filteredModels.map((model) => (
                                 <button
-                                    key={model}
-                                    onClick={() => onSelect(model)}
+                                    key={model.id}
+                                    onClick={() => onSelect(model.name)}
                                     className="px-4 py-4 bg-white border border-gray-100 rounded-2xl text-left font-semibold text-gray-700 hover:text-[#FF3F00] hover:border-[#FF3F00] hover:bg-orange-50 active:scale-[0.98] transition-all duration-200 capitalize flex items-center justify-between group"
                                 >
-                                    {model}
+                                    {model.name}
                                     <div className="w-2 h-2 rounded-full bg-[#FF3F00] opacity-0 group-hover:opacity-100 transition-opacity" />
                                 </button>
                             ))}

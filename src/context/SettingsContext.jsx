@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { supabase } from '../supabaseClient';
 
 const SettingsContext = createContext();
 
@@ -6,7 +7,7 @@ export function SettingsProvider({ children }) {
     // Privacy mode
     const [privacyMode, setPrivacyMode] = useState(() => localStorage.getItem('privacyMode') === 'true');
 
-    // Custom categories state
+    // Legacy Custom categories state
     const [categories, setCategories] = useState(() => {
         const saved = localStorage.getItem('categories');
         if (saved) return JSON.parse(saved);
@@ -21,6 +22,31 @@ export function SettingsProvider({ children }) {
             { name: 'Filtros e Lubrificantes', subcategories: ['Óleo de Motor', 'Filtro de Óleo', 'Filtro de Ar'] }
         ];
     });
+
+    // Relational V3 states
+    const [suppliers, setSuppliers] = useState([]);
+    const [motorcycleModels, setMotorcycleModels] = useState([]);
+    const [brands, setBrands] = useState([]);
+
+    useEffect(() => {
+        // Fetch relational metadata on boot
+        const fetchRelations = async () => {
+            const [
+                { data: supData, error: supErr },
+                { data: modData, error: modErr },
+                { data: brandData, error: brandErr }
+            ] = await Promise.all([
+                supabase.from('suppliers').select('*').order('name'),
+                supabase.from('motorcycle_models').select('*').order('name'),
+                supabase.from('marcas').select('*').order('name')
+            ]);
+
+            if (supData && !supErr) setSuppliers(supData);
+            if (modData && !modErr) setMotorcycleModels(modData);
+            if (brandData && !brandErr) setBrands(brandData);
+        };
+        fetchRelations();
+    }, []);
 
     // Ensure dark mode is forcibly disabled for all legacy cached users
     useEffect(() => {
@@ -41,16 +67,13 @@ export function SettingsProvider({ children }) {
 
     const togglePrivacy = () => setPrivacyMode(prev => !prev);
 
+    // --- Legacy Categories Methods ---
     const addCategory = (categoryName) => {
         if (!categories.find(c => c.name.toLowerCase() === categoryName.toLowerCase())) {
             setCategories([...categories, { name: categoryName, subcategories: [] }]);
         }
     };
-
-    const removeCategory = (categoryName) => {
-        setCategories(categories.filter(c => c.name !== categoryName));
-    };
-
+    const removeCategory = (categoryName) => setCategories(categories.filter(c => c.name !== categoryName));
     const addSubcategory = (categoryName, subcategoryName) => {
         setCategories(categories.map(c => {
             if (c.name === categoryName && !c.subcategories.includes(subcategoryName)) {
@@ -59,7 +82,6 @@ export function SettingsProvider({ children }) {
             return c;
         }));
     };
-
     const removeSubcategory = (categoryName, subcategoryName) => {
         setCategories(categories.map(c => {
             if (c.name === categoryName) {
@@ -69,10 +91,41 @@ export function SettingsProvider({ children }) {
         }));
     };
 
+    // --- Relational Methods (Supabase) ---
+    const addSupplier = async (name) => {
+        const { data, error } = await supabase.from('suppliers').insert([{ name }]).select();
+        if (data && !error) setSuppliers(prev => [...prev, data[0]].sort((a, b) => a.name.localeCompare(b.name)));
+    };
+    const removeSupplier = async (id) => {
+        const { error } = await supabase.from('suppliers').delete().eq('id', id);
+        if (!error) setSuppliers(prev => prev.filter(s => s.id !== id));
+    };
+
+    const addMotorcycleModel = async (name) => {
+        const { data, error } = await supabase.from('motorcycle_models').insert([{ name }]).select();
+        if (data && !error) setMotorcycleModels(prev => [...prev, data[0]].sort((a, b) => a.name.localeCompare(b.name)));
+    };
+    const removeMotorcycleModel = async (id) => {
+        const { error } = await supabase.from('motorcycle_models').delete().eq('id', id);
+        if (!error) setMotorcycleModels(prev => prev.filter(s => s.id !== id));
+    };
+
+    const addBrand = async (name) => {
+        const { data, error } = await supabase.from('marcas').insert([{ name }]).select();
+        if (data && !error) setBrands(prev => [...prev, data[0]].sort((a, b) => a.name.localeCompare(b.name)));
+    };
+    const removeBrand = async (id) => {
+        const { error } = await supabase.from('marcas').delete().eq('id', id);
+        if (!error) setBrands(prev => prev.filter(s => s.id !== id));
+    };
+
     return (
         <SettingsContext.Provider value={{
             privacyMode, togglePrivacy,
-            categories, addCategory, removeCategory, addSubcategory, removeSubcategory
+            categories, addCategory, removeCategory, addSubcategory, removeSubcategory,
+            suppliers, addSupplier, removeSupplier,
+            motorcycleModels, addMotorcycleModel, removeMotorcycleModel,
+            brands, addBrand, removeBrand
         }}>
             {children}
         </SettingsContext.Provider>

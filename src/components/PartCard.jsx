@@ -37,9 +37,12 @@ const PartCard = ({ item, onEdit, onDelete }) => {
 
                 {/* Middle: Title & Supplier */}
                 <div className="flex-1 flex flex-col">
-                    <h3 className="text-xl font-bold text-gray-900 mb-2 line-clamp-2 leading-tight">
-                        {item.marca}
+                    <h3 className="text-xl font-bold text-gray-900 line-clamp-2 leading-tight">
+                        {item.nome}
                     </h3>
+                    <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-1 mb-2">
+                        {item.marca || 'S/ Marca'}
+                    </p>
                     <div className="flex items-center text-gray-500 font-medium text-sm gap-2">
                         <Building className="w-4 h-4 text-gray-400 shrink-0" />
                         <span className="line-clamp-1">{item.fornecedor || 'Fornecedor não informado'}</span>
