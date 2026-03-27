@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { Settings as SettingsIcon, Moon, Sun, EyeOff, ShieldAlert, CheckCircle2, Search, Plus, Trash2, ChevronLeft, AlertTriangle, FileOutput } from 'lucide-react';
-import { useSettings } from '../context/SettingsContext';
 import { useNavigate } from 'react-router-dom';
+import { useStore } from '../context/StoreContext';
+import { useSettings } from '../context/SettingsContext';
 import { supabase } from '../supabaseClient';
+import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
+import { ChevronLeft, Settings as SettingsIcon, Package, User, ShieldAlert, FileOutput, Plus, Trash2, AlertTriangle, ShoppingBag } from 'lucide-react';
 
 const Settings = () => {
+    const { store } = useStore();
     const {
         privacyMode, togglePrivacy,
         categories, addCategory, removeCategory, addSubcategory, removeSubcategory,
@@ -28,14 +31,19 @@ const Settings = () => {
     const [loadingNotas, setLoadingNotas] = useState(false);
 
     React.useEffect(() => {
+        if (!store) return;
         const loadNotas = async () => {
             setLoadingNotas(true);
-            const { data } = await supabase.from('notas').select('*').order('created_at', { ascending: false });
+            const { data } = await supabase
+                .from('notas')
+                .select('*')
+                .eq('store_id', store.id)
+                .order('created_at', { ascending: false });
             if (data) setNotasHistory(data);
             setLoadingNotas(false);
         };
         loadNotas();
-    }, []);
+    }, [store]);
 
     const reprintNota = (nota) => {
         const content = typeof nota.conteudo_recibo === 'string' ? JSON.parse(nota.conteudo_recibo) : nota.conteudo_recibo;
@@ -69,7 +77,7 @@ const Settings = () => {
             </head>
             <body>
                 <div class="header">
-                    <h2>AILTON MOTO PEÇAS</h2>
+                    <h2>${store?.name || 'STOKOS ERP'}</h2>
                     <p>Comprovante Não Fiscal (VIA SECUNDÁRIA)</p>
                     <p>Data: ${formattedDate}</p>
                     <p>Doc: ${(nota.comanda_id || '').split('-')[0].toUpperCase()}</p>
@@ -145,7 +153,13 @@ const Settings = () => {
     const activeCat = categories.find(c => c.name === selectedCategory);
 
     const exportData = async (type) => {
-        const { data, error } = await supabase.from('parts').select('*').order('categoria', { ascending: true });
+        if (!store) return;
+        const { data, error } = await supabase
+            .from('parts')
+            .select('*')
+            .eq('store_id', store.id)
+            .order('categoria', { ascending: true });
+
         if (error) {
             alert("Erro ao buscar dados: " + error.message);
             return;
@@ -255,18 +269,18 @@ const Settings = () => {
     return (
         <div className="flex-1 bg-slate-50 min-h-screen transition-colors duration-300 w-full animate-fade-in pb-16">
             <div className="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-[0_4px_20px_rgb(0,0,0,0.04)] transition-colors duration-300">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
                     <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-[#FF3F00] transition-colors mb-4 w-fit">
                         <ChevronLeft className="w-5 h-5" />
                         Voltar
                     </button>
                     <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center text-gray-700">
-                            <SettingsIcon className="w-6 h-6" />
+                        <div className="w-10 h-10 sm:w-12 sm:h-12 bg-gray-100 rounded-xl flex items-center justify-center text-gray-700">
+                            <SettingsIcon className="w-5 h-5 sm:w-6 sm:h-6" />
                         </div>
                         <div>
-                            <h1 className="text-2xl font-black text-gray-900 tracking-tight">Configurações Base</h1>
-                            <p className="text-sm font-medium text-gray-500">Gerencie fornecedores, modelos e preferências estruturais</p>
+                            <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">Configurações Base</h1>
+                            <p className="text-[10px] sm:text-sm font-medium text-gray-500">Gerencie sua estrutura de dados</p>
                         </div>
                     </div>
                 </div>
@@ -274,22 +288,22 @@ const Settings = () => {
 
             <div className="border-b border-gray-200 sticky top-[80px] z-30 bg-white/80 backdrop-blur-md">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <nav className="-mb-px flex space-x-8">
+                    <nav className="-mb-px flex space-x-4 sm:space-x-8 overflow-x-auto no-scrollbar">
                         <button
                             onClick={() => setActiveTab('geral')}
-                            className={`whitespace-nowrap py-4 px-1 border-b-2 font-bold text-sm transition-colors ${activeTab === 'geral' ? 'border-[#FF3F00] text-[#FF3F00]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}
+                            className={`whitespace-nowrap py-4 px-1 border-b-2 font-bold text-xs sm:text-sm transition-colors ${activeTab === 'geral' ? 'border-[#FF3F00] text-[#FF3F00]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}
                         >
                             Geral & Relacionamentos
                         </button>
                         <button
                             onClick={() => setActiveTab('historico')}
-                            className={`whitespace-nowrap py-4 px-1 border-b-2 font-bold text-sm transition-colors ${activeTab === 'historico' ? 'border-[#FF3F00] text-[#FF3F00]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}
+                            className={`whitespace-nowrap py-4 px-1 border-b-2 font-bold text-xs sm:text-sm transition-colors ${activeTab === 'historico' ? 'border-[#FF3F00] text-[#FF3F00]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}
                         >
                             Histórico de Vendas
                         </button>
                         <button
                             onClick={() => setActiveTab('analise')}
-                            className={`whitespace-nowrap py-4 px-1 border-b-2 font-bold text-sm transition-colors ${activeTab === 'analise' ? 'border-[#FF3F00] text-[#FF3F00]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}
+                            className={`whitespace-nowrap py-4 px-1 border-b-2 font-bold text-xs sm:text-sm transition-colors ${activeTab === 'analise' ? 'border-[#FF3F00] text-[#FF3F00]' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}`}
                         >
                             Análise Financeira
                         </button>
@@ -310,7 +324,7 @@ const Settings = () => {
                                 </p>
                             </div>
 
-                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
                                 {/* Suppliers */}
                                 <div className="bg-slate-50 rounded-xl p-5 border border-gray-200">
                                     <h3 className="font-bold text-gray-800 mb-4 flex items-center justify-between">
@@ -493,6 +507,9 @@ const Settings = () => {
                                 </button>
                                 <button onClick={() => exportData('all')} className="bg-white hover:bg-gray-50 text-gray-700 font-bold py-2.5 px-6 rounded-full flex items-center justify-center gap-2 border border-gray-200 transition-colors shadow-sm text-sm">
                                     <FileOutput className="w-4 h-4 text-gray-500" /> Exportar
+                                </button>
+                                <button onClick={() => navigate('/shopping-list')} className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-6 rounded-full flex items-center justify-center gap-2 transition-colors shadow-md text-sm">
+                                    <ShoppingBag className="w-4 h-4" /> Lista de Compras (Reposição)
                                 </button>
                             </div>
                         </div>

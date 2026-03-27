@@ -2,7 +2,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Status-Pronto_para_Produção-emerald?style=for-the-badge" alt="Status">
-  <img src="https://img.shields.io/badge/Versão-3.4.0-blue?style=for-the-badge" alt="Versão">
+  <img src="https://img.shields.io/badge/Versão-3.5.0-blue?style=for-the-badge" alt="Versão">
   <img src="https://img.shields.io/badge/React-18.3-cyan?style=for-the-badge" alt="React">
   <img src="https://img.shields.io/badge/Supabase-Backend-green?style=for-the-badge" alt="Supabase">
 </p>
@@ -18,6 +18,12 @@
 ## 📑 O Que Há de Novo na v3.4 (StokOS ERP Completo)
 
 O StokOS evoluiu de um mero catalogador para um **Sistema de ERP e Ponto de Venda (POS) 100% Funcional**, operando o financeiro da oficina.
+
+### 🌟 Novidades da Versão 3.5.0
+- **Checkout Multi-Step ( POS ):** O sistema de vendas foi fragmentado em 2 passos (Seleção e Pagamento). Reduzindo a carga cognitiva e melhorando a usabilidade no mobile, com abas laterais para o carrinho.
+- **Identidade Visual Premium:** Redesign completo dos Widgets de Dashboard com gradientes harmoniosos e tipografia moderna.
+- **Audit Logging Expandido:** Preparação para persistência de logs de ações administrativas.
+- **Saudações Dinâmicas:** O cabeçalho agora reconhece o usuário logado e exibe o logo oficial via bucket Supabase.
 
 ### 🌟 Novidades da Versão 3.4
 - **Caixa Diário Interativo (Dashboard):** Widget Home que captura o **Caixa Inicial Físico** (armazenado nativamente no banco de dados via tabela `caixa_diario`) e exibe separadamente as **Somas Automáticas de Vendas do Dia**. Edição in-line e layout mobile-first.
