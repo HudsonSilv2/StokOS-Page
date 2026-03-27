@@ -24,7 +24,7 @@ const CashFlowModal = ({ isOpen, onClose, onSuccess }) => {
             .insert({
                 store_id: store.id,
                 description: formData.description,
-                amount: parseFloat(formData.amount),
+                amount: Math.max(0, parseFloat(formData.amount) || 0),
                 type: formData.type
             });
 
@@ -81,11 +81,12 @@ const CashFlowModal = ({ isOpen, onClose, onSuccess }) => {
                             <input
                                 required
                                 type="number"
+                                min="0"
                                 step="0.01"
                                 placeholder="0,00"
                                 className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all font-black text-lg"
                                 value={formData.amount}
-                                onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                                onChange={(e) => setFormData({ ...formData, amount: Math.max(0, parseFloat(e.target.value) || 0).toString() })}
                             />
                         </div>
                     </div>

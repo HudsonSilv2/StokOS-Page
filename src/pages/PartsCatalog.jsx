@@ -15,7 +15,7 @@ const useQuery = () => {
 };
 
 const PartsCatalog = () => {
-    const { store } = useStore();
+    const { store, user } = useStore();
     const query = useQuery();
     const navigate = useNavigate();
     const selectedModel = query.get('model') || 'Oficina Geral';
@@ -36,7 +36,12 @@ const PartsCatalog = () => {
         if (!store) return;
         setLoading(true);
         let queryBuilder = supabase.from('parts')
-            .select('*')
+            .select(`
+                *,
+                suppliers:fornecedor_id (
+                    name
+                )
+            `)
             .eq('store_id', store.id)
             .order('categoria', { ascending: true });
 
@@ -102,6 +107,7 @@ const PartsCatalog = () => {
         if (error) {
             alert('Erro ao excluir: ' + error.message);
         } else {
+            auditLogger(AUDIT_ACTIONS.PART_DELETED, { partId: partToDelete }, user?.id, store.id);
             fetchParts();
         }
         setPartToDelete(null);
@@ -109,8 +115,8 @@ const PartsCatalog = () => {
 
     const handleSavePart = async (formData) => {
         if (!store) return;
-        // Remover colunas auto-geradas ou exclusivas do banco
-        const { id, created_at, media_estoque, ...payload } = formData;
+        // Remover colunas auto-geradas ou virtuais (joins) exclusivas do banco
+        const { id, created_at, media_estoque, suppliers, ...payload } = formData;
 
         if (editingPart) {
             const { error } = await supabase
@@ -121,6 +127,7 @@ const PartsCatalog = () => {
 
             if (error) alert('Erro ao atualizar: ' + error.message);
             else {
+                auditLogger(AUDIT_ACTIONS.PART_UPDATED, { partId: editingPart.id, name: payload.nome }, user?.id, store.id);
                 setIsEditorOpen(false);
                 fetchParts();
             }
@@ -132,6 +139,7 @@ const PartsCatalog = () => {
 
             if (error) alert('Erro ao inserir: ' + error.message);
             else {
+                auditLogger(AUDIT_ACTIONS.PART_CREATED, { partId: newId, name: payload.nome }, user?.id, store.id);
                 setIsEditorOpen(false);
                 fetchParts();
             }

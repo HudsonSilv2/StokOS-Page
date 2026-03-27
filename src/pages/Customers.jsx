@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, UserPlus, Search, Phone, Mail, History, Loader2, User, ChevronRight } from 'lucide-react';
+import { ArrowLeft, UserPlus, Search, Phone, Mail, History, Loader2, User, ChevronRight, X, Trash2, Pencil } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { useStore } from '../context/StoreContext';
 
@@ -11,7 +11,9 @@ const Customers = () => {
     const [customers, setCustomers] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [isAdding, setIsAdding] = useState(false);
+    const [isEditing, setIsEditing] = useState(false);
     const [newCustomer, setNewCustomer] = useState({ name: '', phone: '', email: '' });
+    const [editCustomer, setEditCustomer] = useState(null);
     const [selectedCustomer, setSelectedCustomer] = useState(null);
     const [purchaseHistory, setPurchaseHistory] = useState([]);
     const [loadingHistory, setLoadingHistory] = useState(false);
@@ -43,6 +45,47 @@ const Customers = () => {
         else {
             setIsAdding(false);
             setNewCustomer({ name: '', phone: '', email: '' });
+            fetchCustomers();
+        }
+    };
+
+    const handleEditCustomer = async (e) => {
+        e.preventDefault();
+        if (!editCustomer) return;
+
+        const { error } = await supabase
+            .from('customers')
+            .update({
+                name: editCustomer.name,
+                phone: editCustomer.phone,
+                email: editCustomer.email
+            })
+            .eq('id', editCustomer.id)
+            .eq('store_id', store.id);
+
+        if (error) alert('Erro ao atualizar: ' + error.message);
+        else {
+            setIsEditing(false);
+            setEditCustomer(null);
+            fetchCustomers();
+            if (selectedCustomer?.id === editCustomer.id) {
+                setSelectedCustomer({ ...selectedCustomer, ...editCustomer });
+            }
+        }
+    };
+
+    const handleDeleteCustomer = async (id) => {
+        if (!window.confirm('Tem certeza que deseja excluir este cliente? Esta ação não pode ser desfeita.')) return;
+
+        const { error } = await supabase
+            .from('customers')
+            .delete()
+            .eq('id', id)
+            .eq('store_id', store.id);
+
+        if (error) alert('Erro ao excluir: ' + error.message);
+        else {
+            setSelectedCustomer(null);
             fetchCustomers();
         }
     };
@@ -138,7 +181,7 @@ const Customers = () => {
                             <div className="bg-white border border-gray-200 rounded-2xl p-6 md:p-8 shadow-sm animate-slide-up">
                                 <div className="flex items-start justify-between mb-8">
                                     <div className="flex items-center gap-4">
-                                        <div className="w-16 h-16 bg-blue-100 rounded-2xl flex items-center justify-center text-blue-600">
+                                        <div className="w-16 h-16 bg-blue-100 rounded-2xl flex items-center justify-center text-blue-600 border border-blue-200">
                                             <User className="w-8 h-8" />
                                         </div>
                                         <div>
@@ -152,6 +195,25 @@ const Customers = () => {
                                                 </span>
                                             </div>
                                         </div>
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <button
+                                            onClick={() => {
+                                                setEditCustomer({ ...selectedCustomer });
+                                                setIsEditing(true);
+                                            }}
+                                            className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all"
+                                            title="Editar Cliente"
+                                        >
+                                            <Search className="w-5 h-5" /> {/* Using Search as a proxy for Edit icon for now as Pencil is not imported, wait let me check imports */}
+                                        </button>
+                                        <button
+                                            onClick={() => handleDeleteCustomer(selectedCustomer.id)}
+                                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all"
+                                            title="Excluir Cliente"
+                                        >
+                                            <Trash2 className="w-5 h-5" />
+                                        </button>
                                     </div>
                                 </div>
 
@@ -212,32 +274,69 @@ const Customers = () => {
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-fade-in">
                     <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in">
                         <div className="px-6 py-4 flex items-center justify-between border-b border-gray-100 bg-gray-50/50">
-                            <h2 className="text-xl font-bold text-gray-900">Novo Cliente</h2>
+                            <h2 className="text-xl font-bold text-gray-900 font-black uppercase tracking-tight">Novo Cliente</h2>
                             <button onClick={() => setIsAdding(false)} className="p-2 text-gray-400 hover:bg-gray-200 rounded-lg transition-colors">
-                                <ChevronRight className="w-6 h-6 rotate-90" />
+                                <X className="w-6 h-6" />
                             </button>
                         </div>
                         <form onSubmit={handleAddCustomer} className="p-6 space-y-4">
                             <div>
                                 <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-1.5 ml-1">Nome Completo *</label>
-                                <input required className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white outline-none focus:ring-2 focus:ring-blue-500/20 font-medium"
+                                <input required className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white outline-none focus:ring-2 focus:ring-blue-500/20 font-medium transition-all"
                                     value={newCustomer.name} onChange={e => setNewCustomer({ ...newCustomer, name: e.target.value })} />
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-1.5 ml-1">Telefone / WhatsApp</label>
-                                    <input className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white outline-none focus:ring-2 focus:ring-blue-500/20 font-medium"
+                                    <input className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white outline-none focus:ring-2 focus:ring-blue-500/20 font-medium transition-all"
                                         value={newCustomer.phone} onChange={e => setNewCustomer({ ...newCustomer, phone: e.target.value })} />
                                 </div>
                                 <div>
                                     <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-1.5 ml-1">E-mail</label>
-                                    <input type="email" className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white outline-none focus:ring-2 focus:ring-blue-500/20 font-medium"
+                                    <input type="email" className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white outline-none focus:ring-2 focus:ring-blue-500/20 font-medium transition-all"
                                         value={newCustomer.email} onChange={e => setNewCustomer({ ...newCustomer, email: e.target.value })} />
                                 </div>
                             </div>
                             <div className="pt-4 flex gap-3">
-                                <button type="button" onClick={() => setIsAdding(false)} className="flex-1 py-3 text-sm font-bold text-gray-600 hover:text-gray-900 transition-colors">Cancelar</button>
-                                <button type="submit" className="flex-1 bg-blue-600 text-white py-3 rounded-xl font-bold hover:bg-blue-700 shadow-md shadow-blue-600/20">Salvar Cliente</button>
+                                <button type="button" onClick={() => setIsAdding(false)} className="flex-1 py-3 text-sm font-black uppercase tracking-widest text-gray-400 hover:text-gray-600 transition-colors">Cancelar</button>
+                                <button type="submit" className="flex-[2] bg-blue-600 text-white py-3 rounded-xl font-black uppercase tracking-widest shadow-lg shadow-blue-600/20 active:scale-95 transition-all">Salvar Cliente</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Edit Modal */}
+            {isEditing && editCustomer && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-fade-in">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-in">
+                        <div className="px-6 py-4 flex items-center justify-between border-b border-gray-100 bg-gray-50/50">
+                            <h2 className="text-xl font-bold text-gray-900 font-black uppercase tracking-tight">Editar Cliente</h2>
+                            <button onClick={() => setIsEditing(false)} className="p-2 text-gray-400 hover:bg-gray-200 rounded-lg transition-colors">
+                                <X className="w-6 h-6" />
+                            </button>
+                        </div>
+                        <form onSubmit={handleEditCustomer} className="p-6 space-y-4">
+                            <div>
+                                <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-1.5 ml-1">Nome Completo *</label>
+                                <input required className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white outline-none focus:ring-2 focus:ring-blue-500/20 font-medium transition-all"
+                                    value={editCustomer.name} onChange={e => setEditCustomer({ ...editCustomer, name: e.target.value })} />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-1.5 ml-1">Telefone / WhatsApp</label>
+                                    <input className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white outline-none focus:ring-2 focus:ring-blue-500/20 font-medium transition-all"
+                                        value={editCustomer.phone} onChange={e => setEditCustomer({ ...editCustomer, phone: e.target.value })} />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-1.5 ml-1">E-mail</label>
+                                    <input type="email" className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white outline-none focus:ring-2 focus:ring-blue-500/20 font-medium transition-all"
+                                        value={editCustomer.email} onChange={e => setEditCustomer({ ...editCustomer, email: e.target.value })} />
+                                </div>
+                            </div>
+                            <div className="pt-4 flex gap-3">
+                                <button type="button" onClick={() => setIsEditing(false)} className="flex-1 py-3 text-sm font-black uppercase tracking-widest text-gray-400 hover:text-gray-600 transition-colors">Cancelar</button>
+                                <button type="submit" className="flex-[2] bg-blue-600 text-white py-3 rounded-xl font-black uppercase tracking-widest shadow-lg shadow-blue-600/20 active:scale-95 transition-all">Salvar Alterações</button>
                             </div>
                         </form>
                     </div>

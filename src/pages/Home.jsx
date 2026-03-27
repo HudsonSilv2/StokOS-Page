@@ -139,7 +139,7 @@ const Home = () => {
     }, [user, store, refreshTrigger]);
 
     const handleSaveCash = async () => {
-        if (!store) return;
+        if (!store || !user) return;
         const todayIso = new Date().toISOString().split('T')[0];
         const val = parseFloat(tempCash) || 0;
 
@@ -152,7 +152,7 @@ const Home = () => {
         if (!error) {
             setStats(prev => ({ ...prev, caixa: { ...prev.caixa, inicial: val } }));
             setIsEditingCash(false);
-            auditLogger(AUDIT_ACTIONS.DELETE_PART, { note: `Caixa Inicial ajustado para R$ ${val}` });
+            auditLogger(AUDIT_ACTIONS.CASH_ADJUSTED, { note: `Caixa Inicial ajustado para R$ ${val}` }, user.id, store.id);
         } else {
             alert('Erro ao salvar caixa inicial: ' + error.message);
         }
@@ -326,27 +326,31 @@ const Home = () => {
         <div className="flex-1 flex flex-col items-center justify-between bg-slate-50 min-h-screen py-6 px-4 md:py-10 md:px-8">
 
             {/* Header Logado */}
-            <div className="w-full max-w-5xl mx-auto flex justify-between items-center mb-10 md:mb-16 animate-fade-in bg-white/50 backdrop-blur-md px-6 py-4 rounded-2xl border border-gray-200 shadow-sm">
-                <div className="flex items-center gap-4">
-                    <img src={store?.logo_url || "https://qmknlcsxnyeqmfjlnhml.supabase.co/storage/v1/object/public/stokos-images/ailtonmotopecas.png"} alt={store?.name} className="h-16 w-16 object-contain rounded-lg" />
-                    <div className="h-4 w-px bg-gray-300 hidden sm:block"></div>
-                    <div className="flex flex-col">
-                        <span className="text-sm font-black text-gray-900 uppercase tracking-tight leading-none mb-1">
-                            Olá, {profile?.full_name?.split(' ')[0] || user?.email?.split('@')[0]}
+            <div className="w-full max-w-5xl mx-auto flex flex-col sm:flex-row justify-between items-center mb-6 md:mb-16 animate-fade-in bg-white/50 backdrop-blur-md px-6 py-4 rounded-2xl border border-gray-200 shadow-sm gap-4 sm:gap-0">
+                <div className="flex items-center gap-3 sm:gap-4 w-full sm:w-auto">
+                    <img src={store?.logo_url || "https://qmknlcsxnyeqmfjlnhml.supabase.co/storage/v1/object/public/stokos-images/ailtonmotopecas.png"} alt={store?.name} className="h-12 w-12 sm:h-16 sm:w-16 object-contain rounded-lg bg-white p-1 flex-shrink-0 border border-gray-100 shadow-sm" />
+                    <div className="h-8 w-px bg-gray-200 hidden sm:block"></div>
+                    <div className="flex flex-col min-w-0">
+                        <span className="text-[10px] font-black text-gray-500 uppercase tracking-tight mb-0.5">
+                            Seja Bem-vindo,
                         </span>
-                        <div className="flex items-center gap-1.5">
-                            <span className="text-[10px] font-bold text-blue-600 uppercase tracking-widest">{store?.name || 'StokOS'}</span>
-                            <span className="w-1 h-1 bg-gray-300 rounded-full"></span>
-                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Dashboard</span>
+                        <h2 className="text-sm sm:text-lg font-black text-gray-900 uppercase tracking-tight leading-none mb-1 truncate">
+                            {profile?.full_name?.split(' ')[0] || user?.email?.split('@')[0]}
+                        </h2>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[10px] font-bold text-blue-600 uppercase tracking-widest truncate max-w-[150px] sm:max-w-none">{store?.name || 'StokOS'}</span>
+                            <span className="w-1 h-1 bg-gray-300 rounded-full hidden xs:block"></span>
+                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest hidden xs:block">Dashboard</span>
                         </div>
                     </div>
                 </div>
-                <div className="flex items-center gap-3">
-                    <button onClick={() => navigate('/settings')} title="Configurações do Sistema" className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-                        <Settings className="w-5 h-5" />
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 border-gray-100 pt-3 sm:pt-0">
+                    <button onClick={() => navigate('/settings')} title="Configurações do Sistema" className="flex items-center gap-2 pr-4 sm:pr-0 sm:p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors group">
+                        <Settings className="w-5 h-5 group-hover:rotate-90 transition-transform duration-500" />
+                        <span className="text-[10px] font-bold uppercase tracking-widest sm:hidden">Ajustes</span>
                     </button>
-                    <button onClick={handleLogout} className="text-sm font-bold bg-white border border-gray-200 shadow-sm px-4 py-2 rounded-lg text-gray-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors">
-                        Sair
+                    <button onClick={handleLogout} className="text-[11px] font-black bg-white border border-gray-200 shadow-sm px-6 py-2 rounded-xl text-gray-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-all flex items-center gap-2 active:scale-95 uppercase tracking-widest">
+                        Sair do Sistema
                     </button>
                 </div>
             </div>
@@ -363,11 +367,11 @@ const Home = () => {
                         <img src="/stokos_icon.png" alt="StokOS Admin Icon" className="w-full h-full object-contain" />
                     </div>
 
-                    <h1 className="text-4xl font-black text-gray-900 mb-4 tracking-tight leading-tight relative z-10">
+                    <h1 className="text-3xl md:text-5xl font-black text-gray-900 mb-4 tracking-tight leading-[1.1] max-w-sm relative z-10">
                         Controle Central <br className="hidden md:block" /> de Inventário
                     </h1>
-                    <p className="text-gray-500 text-base mb-10 max-w-md font-medium leading-relaxed relative z-10">
-                        Acesso administrativo ao banco de dados StokOS. Consulte peças, atualize valores de fornecedores e controle o nível crítico de estoque da oficina.
+                    <p className="text-gray-500 text-sm md:text-base mb-10 max-w-sm font-medium leading-relaxed relative z-10">
+                        Gerencie seu estoque de peças, controle fornecedores e visualize o fluxo financeiro da sua oficina em tempo real.
                     </p>
 
                     <button
@@ -409,8 +413,9 @@ const Home = () => {
                                     <div className="flex items-center gap-2 mb-2 animate-in fade-in slide-in-from-right-2">
                                         <input
                                             type="number"
+                                            min="0"
                                             value={tempCash}
-                                            onChange={e => setTempCash(e.target.value)}
+                                            onChange={e => setTempCash(Math.max(0, parseFloat(e.target.value) || 0).toString())}
                                             className="w-24 bg-slate-50 border border-blue-200 rounded-lg px-2 py-1 text-sm font-bold text-blue-700 outline-none"
                                             step="0.01"
                                         />
@@ -420,31 +425,31 @@ const Home = () => {
                                 )}
                             </div>
 
-                            <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-[2rem] p-8 text-white shadow-2xl shadow-slate-900/40 relative overflow-hidden group/card border border-slate-700/50">
+                            <div className="bg-slate-900 rounded-3xl p-6 text-white shadow-xl relative overflow-hidden group/card border border-slate-800">
                                 {/* Decorative elements */}
-                                <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -z-0 group-hover/card:scale-150 transition-transform duration-1000"></div>
+                                <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/20 rounded-full blur-2xl -z-0"></div>
 
                                 <div className="relative z-10">
-                                    <div className="flex justify-between items-start mb-6">
+                                    <div className="flex justify-between items-start mb-4">
                                         <div>
-                                            <span className="text-[10px] font-black text-blue-400 uppercase tracking-[0.2em] block mb-1.5 opacity-80">Total em Dinheiro</span>
-                                            <h4 className="text-5xl font-black tracking-tighter tabular-nums drop-shadow-sm">
+                                            <span className="text-[9px] font-black text-blue-400 uppercase tracking-widest block mb-1 opacity-80">Total em Dinheiro</span>
+                                            <h4 className="text-4xl font-black tracking-tighter tabular-nums leading-none">
                                                 {privacyMode ? '****,**' : (stats.caixa.inicial + stats.caixa.dinheiro - stats.caixa.saidas).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                                             </h4>
                                         </div>
-                                        <div className="p-3 bg-white/5 rounded-2xl border border-white/10 backdrop-blur-md">
-                                            <Database className="w-6 h-6 text-blue-400" />
+                                        <div className="p-2 bg-white/10 rounded-xl border border-white/10">
+                                            <Database className="w-5 h-5 text-blue-400" />
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-2 gap-4 pt-6 border-t border-white/10">
-                                        <div className="space-y-1">
-                                            <span className="text-[9px] font-black text-white/30 uppercase tracking-widest block">Abertura</span>
-                                            <span className="text-sm font-black text-white/90 tabular-nums">{stats.caixa.inicial.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                    <div className="grid grid-cols-2 gap-4 pt-4 border-t border-white/5">
+                                        <div className="flex flex-col">
+                                            <span className="text-[8px] font-black text-white/40 uppercase tracking-widest">Abertura</span>
+                                            <span className="text-xs font-bold text-white/90 tabular-nums">{stats.caixa.inicial.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
                                         </div>
-                                        <div className="space-y-1 text-right">
-                                            <span className="text-[9px] font-black text-white/30 uppercase tracking-widest block">Saídas / Despesas</span>
-                                            <span className="text-sm font-black text-rose-400 tabular-nums">-{stats.caixa.saidas.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                        <div className="flex flex-col text-right">
+                                            <span className="text-[8px] font-black text-white/40 uppercase tracking-widest">Saídas</span>
+                                            <span className="text-xs font-bold text-rose-400 tabular-nums">-{stats.caixa.saidas.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
                                         </div>
                                     </div>
                                 </div>

@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { ShoppingCart, X, CheckCircle, Printer, Search, Plus, Minus, Trash2, Receipt, Users, User } from 'lucide-react';
 import { supabase } from '../supabaseClient';
-import { useStore } from '../context/StoreContext';
 import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
+import { useStore } from '../context/StoreContext';
 
 const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
-    const { store } = useStore();
+    const { store, user, setRefreshTrigger } = useStore();
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [cart, setCart] = useState([]);
@@ -101,6 +101,27 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
         setCart(prev => prev.filter(item => item.part.id !== partId));
     };
 
+    const createCustomerIfNew = async () => {
+        if (selectedCustomer) return selectedCustomer.id;
+        if (!customerSearch.trim()) return null;
+
+        // Check if customer already exists (to prevent duplicates if user didn't click the result)
+        const exactMatch = customers.find(c => c.name.toLowerCase() === customerSearch.trim().toLowerCase());
+        if (exactMatch) return exactMatch.id;
+
+        const { data, error } = await supabase
+            .from('customers')
+            .insert([{ name: customerSearch.trim(), store_id: store.id }])
+            .select()
+            .single();
+
+        if (error) {
+            console.error('Erro ao criar cliente:', error);
+            return null;
+        }
+        return data.id;
+    };
+
     const handleCheckout = async () => {
         if (cart.length === 0 || !store) return;
         setIsFinalizing(true);
@@ -111,6 +132,14 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
             const totalValue = Math.max(0, currentTotal - numericDiscount + numericIncrement);
             const pgtosStr = paymentMethods.join(', ');
 
+            // 0. Ensure customer exists and is mandatory
+            if (!selectedCustomer && !customerSearch.trim()) {
+                alert('O nome do cliente é obrigatório para finalizar a venda.');
+                setIsFinalizing(false);
+                return;
+            }
+            const customerId = await createCustomerIfNew();
+
             // 1. Create Comanda
             const { data: comandaData, error: comandaErr } = await supabase
                 .from('comandas')
@@ -120,7 +149,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                     finished_at: new Date().toISOString(),
                     metodo_pagamento: pgtosStr,
                     store_id: store.id,
-                    customer_id: selectedCustomer?.id || null
+                    customer_id: customerId
                 }])
                 .select()
                 .single();
@@ -160,19 +189,37 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                 storeName: store.name,
                 customerName: selectedCustomer?.name || 'Consumidor'
             };
-            const { data: notaData } = await supabase.from('notas')
-                .insert([{
-                    comanda_id: comandaData.id,
-                    conteudo_recibo: snapshot,
-                    store_id: store.id,
-                    customer_id: selectedCustomer?.id || null
-                }])
-                .select()
+            const { error: notaErr } = await supabase.from('notas').insert([{
+                comanda_id: comandaData.id,
+                conteudo_recibo: snapshot,
+                store_id: store.id,
+                customer_id: customerId
+            }]);
+            if (notaErr) throw new Error(notaErr.message);
+
+            // 5. Audit Log
+            auditLogger(AUDIT_ACTIONS.SALE_COMPLETED, {
+                comandaId: comandaData.id,
+                total: totalValue,
+                items: cart.length
+            }, user?.id, store.id);
+
+            if (setRefreshTrigger) setRefreshTrigger(prev => prev + 1);
+            setStep(3); // Sucesso
+
+            // Re-fetch notaData to get the ID for successData, if needed.
+            // Or, if the instruction implies not needing notaId in successData, remove it.
+            // For now, I'll assume notaId is still desired and fetch it.
+            const { data: fetchedNotaData } = await supabase
+                .from('notas')
+                .select('id')
+                .eq('comanda_id', comandaData.id)
                 .single();
+
 
             setSuccessData({
                 comandaId: comandaData.id,
-                notaId: notaData?.id,
+                notaId: fetchedNotaData?.id, // Use fetched ID
                 subtotal: currentTotal,
                 desconto: numericDiscount,
                 acrescimo: numericIncrement,
@@ -223,7 +270,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
             </head>
             <body>
                 <div class="header">
-                    <h2>AILTON MOTO PEÇAS</h2>
+                    <h2>${store?.name?.toUpperCase() || 'STOKOS ERP'}</h2>
                     <p>Comprovante Não Fiscal</p>
                     <p>Data: ${formattedDate}</p>
                     <p>Doc: ${successData.comandaId.split('-')[0].toUpperCase()}</p>
@@ -485,6 +532,20 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                                                             </button>
                                                         ))
                                                     }
+                                                    {customerSearch.trim() !== '' && !customers.find(c => c.name.toLowerCase() === customerSearch.toLowerCase()) && (
+                                                        <button
+                                                            onClick={() => setShowCustomerResults(false)}
+                                                            className="w-full px-4 py-4 text-left text-sm font-black text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors group"
+                                                        >
+                                                            <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white shadow-lg shadow-blue-600/20 group-hover:scale-110 transition-transform">
+                                                                <Plus className="w-4 h-4" />
+                                                            </div>
+                                                            <div>
+                                                                <p className="leading-none">Criar novo cliente</p>
+                                                                <p className="text-[10px] text-blue-400 font-bold uppercase mt-1 tracking-tighter">"{customerSearch}" será cadastrado ao finalizar</p>
+                                                            </div>
+                                                        </button>
+                                                    )}
                                                 </div>
                                             )}
                                         </div>
@@ -528,8 +589,9 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                                                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300 text-xs font-bold">R$</span>
                                                     <input
                                                         type="number"
+                                                        min="0"
                                                         value={discount}
-                                                        onChange={(e) => setDiscount(e.target.value)}
+                                                        onChange={(e) => setDiscount(Math.max(0, parseFloat(e.target.value) || 0).toString())}
                                                         className="w-full bg-slate-50 border border-gray-100 rounded-xl pl-8 pr-4 py-2.5 text-sm font-black text-rose-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/10 focus:border-rose-300 transition-all font-mono"
                                                     />
                                                 </div>
@@ -540,8 +602,9 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                                                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300 text-xs font-bold">R$</span>
                                                     <input
                                                         type="number"
+                                                        min="0"
                                                         value={increment}
-                                                        onChange={(e) => setIncrement(e.target.value)}
+                                                        onChange={(e) => setIncrement(Math.max(0, parseFloat(e.target.value) || 0).toString())}
                                                         className="w-full bg-slate-50 border border-gray-100 rounded-xl pl-8 pr-4 py-2.5 text-sm font-black text-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/10 focus:border-emerald-300 transition-all font-mono"
                                                     />
                                                 </div>

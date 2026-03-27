@@ -68,7 +68,7 @@ const PartCard = ({ item, onEdit, onDelete }) => {
                     </p>
                     <div className="flex items-center text-gray-500 font-medium text-sm gap-2">
                         <Building className="w-4 h-4 text-gray-400 shrink-0" />
-                        <a href={item.fornecedor} className="line-clamp-1">{item.fornecedor || 'Fornecedor não informado'}</a>
+                        <span className="line-clamp-1">{item.suppliers?.name || item.fornecedor || 'Fornecedor não informado'}</span>
                     </div>
 
                     {item.identificacao_ano && (

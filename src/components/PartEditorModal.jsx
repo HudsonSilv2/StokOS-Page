@@ -70,10 +70,10 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
         e.preventDefault();
         onSave({
             ...formData,
-            valor: parseFloat(formData.valor),
-            quantidade_estoque: parseInt(formData.quantidade_estoque, 10),
-            estoque_minimo: parseInt(formData.estoque_minimo || 0, 10),
-            estoque_maximo: parseInt(formData.estoque_maximo || 0, 10),
+            valor: Math.max(0, parseFloat(formData.valor) || 0),
+            quantidade_estoque: Math.max(0, parseInt(formData.quantidade_estoque, 10) || 0),
+            estoque_minimo: Math.max(0, parseInt(formData.estoque_minimo || 0, 10)),
+            estoque_maximo: Math.max(0, parseInt(formData.estoque_maximo || 0, 10)),
             // if fornecedor_id is empty, send null so Supabase FK doesn't break
             fornecedor_id: formData.fornecedor_id || null
         });
@@ -175,19 +175,19 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                                 <div>
                                     <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wider">Preço de Venda (R$) *</label>
-                                    <input required type="number" step="0.01" name="valor" value={formData.valor} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0.00" />
+                                    <input required type="number" min="0" step="0.01" name="valor" value={formData.valor} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0.00" />
                                 </div>
                                 <div>
                                     <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wider">Atual *</label>
-                                    <input required type="number" name="quantidade_estoque" value={formData.quantidade_estoque} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0" />
+                                    <input required type="number" min="0" name="quantidade_estoque" value={formData.quantidade_estoque} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0" />
                                 </div>
                                 <div>
                                     <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wider">Mínimo</label>
-                                    <input type="number" name="estoque_minimo" value={formData.estoque_minimo} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0" />
+                                    <input type="number" min="0" name="estoque_minimo" value={formData.estoque_minimo} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0" />
                                 </div>
                                 <div>
                                     <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wider">Máximo</label>
-                                    <input type="number" name="estoque_maximo" value={formData.estoque_maximo} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0" />
+                                    <input type="number" min="0" name="estoque_maximo" value={formData.estoque_maximo} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0" />
                                 </div>
                             </div>
                         </div>
