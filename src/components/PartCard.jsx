@@ -1,11 +1,34 @@
 import React from 'react';
-import { Tag, Building, Box, Edit2, Trash2, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Tag, Building, Box, Edit2, Trash2, AlertCircle, CheckCircle2, Package } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 
 const PartCard = ({ item, onEdit, onDelete }) => {
     const { privacyMode } = useSettings();
     return (
         <div className="bg-white rounded-2xl border border-gray-200 hover:border-blue-400 transition-all duration-300 flex flex-col h-full group shadow-sm hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+
+            {/* Image Section */}
+            <div className="relative h-48 w-full overflow-hidden rounded-t-2xl bg-gray-100 border-b border-gray-100 flex items-center justify-center group/img">
+                {item.image_url ? (
+                    <img
+                        src={item.image_url}
+                        alt={item.nome}
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover/img:scale-110"
+                        onError={(e) => {
+                            e.target.onerror = null;
+                            e.target.src = 'https://qmknlcsxnyeqmfjlnhml.supabase.co/storage/v1/object/public/stokos-images/stokos_icon.png';
+                        }}
+                    />
+                ) : (
+                    <div className="flex flex-col items-center gap-2 text-gray-300">
+                        <Package className="w-12 h-12" />
+                        <span className="text-[10px] font-bold uppercase tracking-widest">Sem Imagem</span>
+                    </div>
+                )}
+
+                {/* Overlay for Price or Category tag if needed */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover/img:opacity-100 transition-opacity duration-300 pointer-events-none" />
+            </div>
 
             <div className="p-5 flex-1 flex flex-col">
                 {/* Top Row: Category (Left) and Status (Right) */}
@@ -45,8 +68,14 @@ const PartCard = ({ item, onEdit, onDelete }) => {
                     </p>
                     <div className="flex items-center text-gray-500 font-medium text-sm gap-2">
                         <Building className="w-4 h-4 text-gray-400 shrink-0" />
-                        <span className="line-clamp-1">{item.fornecedor || 'Fornecedor não informado'}</span>
+                        <span className="line-clamp-1">{item.suppliers?.name || item.fornecedor || 'Fornecedor não informado'}</span>
                     </div>
+
+                    {item.identificacao_ano && (
+                        <div className="mt-2 inline-flex items-center gap-1.5 px-2 py-1 rounded bg-blue-50 text-[10px] font-bold text-blue-600 border border-blue-100 uppercase tracking-tighter">
+                            Ano: {item.identificacao_ano}
+                        </div>
+                    )}
                 </div>
 
                 {/* Middle-Right: Stock Box */}
@@ -64,13 +93,13 @@ const PartCard = ({ item, onEdit, onDelete }) => {
             {/* Bottom Row - Light Gray Background for Depth */}
             <div className="bg-gray-50/80 p-5 border-t border-gray-100 rounded-b-2xl flex justify-between items-end">
                 <div>
-                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Custo Unitário</p>
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">Preço de Venda</p>
                     <div className="text-2xl font-black text-gray-900 tracking-tight">
                         <span className="text-sm font-bold mr-1 text-gray-400">R$</span>
                         {privacyMode ? (
                             <span className="select-none blur-sm text-gray-300 transition-all">****</span>
                         ) : (
-                            (item.valor || 0).toFixed(2).replace('.', ',')
+                            (Number(item.valor) || 0).toFixed(2).replace('.', ',')
                         )}
                     </div>
                 </div>

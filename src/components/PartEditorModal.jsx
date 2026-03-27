@@ -14,7 +14,9 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
         valor: '',
         quantidade_estoque: '',
         estoque_minimo: '',
-        estoque_maximo: ''
+        estoque_maximo: '',
+        image_url: '',
+        identificacao_ano: ''
     });
 
     useEffect(() => {
@@ -40,7 +42,8 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
                 valor: '',
                 quantidade_estoque: '',
                 estoque_minimo: '',
-                estoque_maximo: ''
+                estoque_maximo: '',
+                identificacao_ano: ''
             });
         }
     }, [initialData, isOpen]);
@@ -67,18 +70,18 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
         e.preventDefault();
         onSave({
             ...formData,
-            valor: parseFloat(formData.valor),
-            quantidade_estoque: parseInt(formData.quantidade_estoque, 10),
-            estoque_minimo: parseInt(formData.estoque_minimo || 0, 10),
-            estoque_maximo: parseInt(formData.estoque_maximo || 0, 10),
+            valor: Math.max(0, parseFloat(formData.valor) || 0),
+            quantidade_estoque: Math.max(0, parseInt(formData.quantidade_estoque, 10) || 0),
+            estoque_minimo: Math.max(0, parseInt(formData.estoque_minimo || 0, 10)),
+            estoque_maximo: Math.max(0, parseInt(formData.estoque_maximo || 0, 10)),
             // if fornecedor_id is empty, send null so Supabase FK doesn't break
             fornecedor_id: formData.fornecedor_id || null
         });
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm animate-fade-in">
-            <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-gray-900/40 backdrop-blur-sm animate-fade-in">
+            <div className="bg-white sm:rounded-xl shadow-xl w-full max-w-2xl h-full sm:h-auto overflow-hidden flex flex-col max-h-full sm:max-h-[90vh]">
                 <div className="px-6 py-4 flex items-center justify-between border-b border-gray-100 bg-gray-50/50">
                     <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
                         <Box className="w-5 h-5 text-gray-400" />
@@ -110,7 +113,7 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div>
                                 <label className="block text-sm font-semibold text-gray-700 mb-1">Nome do Produto *</label>
                                 <input required name="nome" value={formData.nome} onChange={handleChange} className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm" placeholder="Ex: Pneu Traseiro 90/90" />
@@ -128,6 +131,17 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
                                     <option value="">Livre / Desconhecido</option>
                                     {suppliers?.map(sup => <option key={sup.id} value={sup.id}>{sup.name}</option>)}
                                 </select>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-1">URL da Imagem do Produto</label>
+                                <input name="image_url" value={formData.image_url} onChange={handleChange} className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm" placeholder="Ex: https://.../minhafoto.png" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-700 mb-1">Ano de Identificação (Opcional)</label>
+                                <input name="identificacao_ano" value={formData.identificacao_ano} onChange={handleChange} className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm" placeholder="Ex: 2018-2022" />
                             </div>
                         </div>
 
@@ -158,22 +172,22 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
                         {/* Financeiro e Estoque Expandido */}
                         <div className="pt-2 border-t border-gray-100">
                             <h3 className="text-sm font-bold text-gray-900 mb-3">Estoque e Finanças</h3>
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wider">Custo (R$) *</label>
-                                    <input required type="number" step="0.01" name="valor" value={formData.valor} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0.00" />
+                                    <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wider">Preço de Venda (R$) *</label>
+                                    <input required type="number" min="0" step="0.01" name="valor" value={formData.valor} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0.00" />
                                 </div>
                                 <div>
                                     <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wider">Atual *</label>
-                                    <input required type="number" name="quantidade_estoque" value={formData.quantidade_estoque} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0" />
+                                    <input required type="number" min="0" name="quantidade_estoque" value={formData.quantidade_estoque} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0" />
                                 </div>
                                 <div>
                                     <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wider">Mínimo</label>
-                                    <input type="number" name="estoque_minimo" value={formData.estoque_minimo} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0" />
+                                    <input type="number" min="0" name="estoque_minimo" value={formData.estoque_minimo} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0" />
                                 </div>
                                 <div>
                                     <label className="block text-xs font-semibold text-gray-500 mb-1 uppercase tracking-wider">Máximo</label>
-                                    <input type="number" name="estoque_maximo" value={formData.estoque_maximo} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0" />
+                                    <input type="number" min="0" name="estoque_maximo" value={formData.estoque_maximo} onChange={handleChange} className="w-full px-4 py-2 font-mono bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] text-sm" placeholder="0" />
                                 </div>
                             </div>
                         </div>

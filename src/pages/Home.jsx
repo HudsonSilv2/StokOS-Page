@@ -1,24 +1,28 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Database, LogIn, HardDrive, PackageX, TrendingUp, Settings, ShoppingCart, Pencil, Check, X } from 'lucide-react';
+import { Database, LogIn, HardDrive, PackageX, TrendingUp, Settings, ShoppingCart, Pencil, Check, X, AlertTriangle, Users, ShoppingBag, ChevronRight } from 'lucide-react';
 import ModelSelectorModal from '../components/ModelSelectorModal';
 import CriticalStockModal from '../components/CriticalStockModal';
 import ComandaModal from '../components/ComandaModal';
+import CashFlowModal from '../components/CashFlowModal';
 import { supabase } from '../supabaseClient';
 import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
 import { useSettings } from '../context/SettingsContext';
+import { ArrowDownRight } from 'lucide-react';
+
+import { useStore } from '../context/StoreContext';
 
 const Home = () => {
-    const [isAuthenticated, setIsAuthenticated] = useState(
-        localStorage.getItem('stokos_auth') === 'true'
-    );
+    const { user, profile, store, isLoading, login, logout } = useStore();
 
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [loginError, setLoginError] = useState(false);
+    const [isLoggingIn, setIsLoggingIn] = useState(false);
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isComandaOpen, setIsComandaOpen] = useState(false);
+    const [isCashFlowOpen, setIsCashFlowOpen] = useState(false);
     const navigate = useNavigate();
     const { privacyMode } = useSettings();
 
@@ -28,7 +32,7 @@ const Home = () => {
         totalValue: 0,
         lowStock: 0,
         partsData: [],
-        caixa: { dinheiro: 0, pix: 0, cartao: 0, total: 0, inicial: 0 }
+        caixa: { dinheiro: 0, pix: 0, cartao: 0, total: 0, inicial: 0, saidas: 0 }
     });
     const [isCriticalModalOpen, setIsCriticalModalOpen] = useState(false);
     const [refreshTrigger, setRefreshTrigger] = useState(0);
@@ -37,20 +41,30 @@ const Home = () => {
     const [tempCash, setTempCash] = useState('');
 
     useEffect(() => {
-        if (isAuthenticated) {
+        if (user && store) {
             const fetchStats = async () => {
-                const { data, error } = await supabase.from('parts').select('*');
+                const { data, error } = await supabase.from('parts').select('*').eq('store_id', store.id);
 
                 const today = new Date();
                 today.setHours(0, 0, 0, 0);
-                const { data: notasData } = await supabase.from('notas').select('conteudo_recibo').gte('created_at', today.toISOString());
+                let cxDinheiro = 0, cxPix = 0, cxCartao = 0, cxTotal = 0, cxSaidas = 0;
 
-                let cxDinheiro = 0, cxPix = 0, cxCartao = 0, cxTotal = 0;
-
+                // 1. Fetch Initial Cash for today
                 const todayIsoStr = today.toISOString().split('T')[0];
-                const { data: caixaData } = await supabase.from('caixa_diario').select('valor_inicial').eq('data', todayIsoStr).maybeSingle();
+                const { data: caixaData } = await supabase.from('caixa_diario')
+                    .select('valor_inicial')
+                    .eq('store_id', store.id)
+                    .eq('data', todayIsoStr)
+                    .maybeSingle();
+
                 const valorInicialNoBanco = caixaData ? parseFloat(caixaData.valor_inicial) : 0;
                 setTempCash(valorInicialNoBanco.toFixed(2));
+
+                // 2. Fetch Daily Transactions (from notas - sales)
+                const { data: notasData } = await supabase.from('notas')
+                    .select('conteudo_recibo')
+                    .eq('store_id', store.id)
+                    .gte('created_at', today.toISOString());
 
                 if (notasData) {
                     notasData.forEach(nota => {
@@ -58,61 +72,126 @@ const Home = () => {
                         const pgtos = (c.pagamento || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
                         const value = parseFloat(c.total || 0);
 
-                        const activePgtos = pgtos.filter(p => p !== 'FIADO');
-                        if (activePgtos.length === 0) activePgtos.push('DINHEIRO');
+                        const activePgtos = pgtos.filter(p => !['FIADO', 'PENDENTE'].includes(p));
+                        if (activePgtos.length === 0 && pgtos.length > 0) {
+                            // If only fiado, it doesn't count for physical cash now
+                        } else {
+                            if (activePgtos.length === 0) activePgtos.push('DINHEIRO');
+                            const splitVal = value / activePgtos.length;
+                            cxTotal += value;
 
-                        const splitVal = value / activePgtos.length;
-                        cxTotal += value; // Keep full sale total as Revenue
-
-                        activePgtos.forEach(p => {
-                            if (p === 'DINHEIRO') cxDinheiro += splitVal;
-                            else if (p === 'PIX') cxPix += splitVal;
-                            else if (p === 'CRÉDITO' || p === 'DÉBITO') cxCartao += splitVal;
-                        });
+                            activePgtos.forEach(p => {
+                                if (p.includes('DINHEIRO')) cxDinheiro += splitVal;
+                                else if (p.includes('PIX')) cxPix += splitVal;
+                                else if (p.includes('CRÉDITO') || p.includes('DÉBITO') || p.includes('CARTÃO')) cxCartao += splitVal;
+                                else cxDinheiro += splitVal; // Default to Dinheiro if unknown
+                            });
+                        }
                     });
                 }
 
-                if (data && !error) {
-                    const totalItems = data.length;
-                    const totalValue = data.reduce((acc, item) => acc + (parseFloat(item.valor || 0) * parseInt(item.quantidade_estoque || 0, 10)), 0);
-                    const lowStock = data.filter(item => parseInt(item.quantidade_estoque || 0, 10) < (item.estoque_minimo || 2)).length;
+                // 3. Fetch Cash Flow (Saídas/Entradas)
+                const { data: cashFlowData } = await supabase.from('cash_flow')
+                    .select('amount, type')
+                    .eq('store_id', store.id)
+                    .gte('created_at', today.toISOString());
 
-                    setStats({ totalItems, totalValue, lowStock, partsData: data, caixa: { dinheiro: cxDinheiro, pix: cxPix, cartao: cxCartao, total: cxTotal, inicial: valorInicialNoBanco } });
+                if (cashFlowData) {
+                    cashFlowData.forEach(cf => {
+                        if (cf.type === 'saida') cxSaidas += parseFloat(cf.amount);
+                        else if (cf.type === 'entrada') cxDinheiro += parseFloat(cf.amount);
+                    });
+                }
+
+                // 4. Calculate Inventory Stats
+                let totalItemsCount = 0;
+                let totalInventoryValue = 0;
+                let lowStockCount = 0;
+
+                if (data && !error) {
+                    totalItemsCount = data.length;
+                    data.forEach(item => {
+                        const val = parseFloat(item.valor) || 0;
+                        const qty = parseFloat(item.quantidade_estoque) || 0;
+                        const min = parseFloat(item.estoque_minimo) || 0;
+                        totalInventoryValue += (val * qty);
+                        if (qty <= min && min > 0) lowStockCount++;
+                    });
+
+                    setStats({
+                        totalItems: totalItemsCount,
+                        totalValue: totalInventoryValue,
+                        lowStock: lowStockCount,
+                        partsData: data,
+                        caixa: {
+                            dinheiro: cxDinheiro,
+                            pix: cxPix,
+                            cartao: cxCartao,
+                            total: cxTotal,
+                            inicial: valorInicialNoBanco,
+                            saidas: cxSaidas
+                        }
+                    });
                 }
             };
             fetchStats();
         }
-    }, [isAuthenticated, refreshTrigger]);
+    }, [user, store, refreshTrigger]);
 
     const handleSaveCash = async () => {
+        if (!store || !user) return;
         const todayIso = new Date().toISOString().split('T')[0];
         const val = parseFloat(tempCash) || 0;
 
-        const { error } = await supabase.from('caixa_diario').upsert({ data: todayIso, valor_inicial: val }, { onConflict: 'data' });
+        const { error } = await supabase.from('caixa_diario').upsert({
+            data: todayIso,
+            valor_inicial: val,
+            store_id: store.id
+        }, { onConflict: 'data,store_id' });
 
         if (!error) {
             setStats(prev => ({ ...prev, caixa: { ...prev.caixa, inicial: val } }));
             setIsEditingCash(false);
-            auditLogger(AUDIT_ACTIONS.DELETE_PART, { note: `Caixa Inicial ajustado para R$ ${val}` });
+            auditLogger(AUDIT_ACTIONS.CASH_ADJUSTED, { note: `Caixa Inicial ajustado para R$ ${val}` }, user.id, store.id);
         } else {
             alert('Erro ao salvar caixa inicial: ' + error.message);
         }
     };
 
-    const handleLogin = (e) => {
+    const [loginMethod, setLoginMethod] = useState('password'); // 'password' or 'magic_link'
+    const [magicLinkSent, setMagicLinkSent] = useState(false);
+    const { loginWithMagicLink } = useStore();
+
+    const handleLogin = async (e) => {
         e.preventDefault();
-        if (username === 'ailtonmotopecasofc@gmail.com' && password === 'ailtonmotopecas12345') {
-            localStorage.setItem('stokos_auth', 'true');
-            setIsAuthenticated(true);
-            setLoginError(false);
-        } else {
+        setIsLoggingIn(true);
+        setLoginError(false);
+
+        const { error } = await login(username, password);
+
+        if (error) {
             setLoginError(true);
         }
+        setIsLoggingIn(false);
     };
 
-    const handleLogout = () => {
-        localStorage.removeItem('stokos_auth');
-        setIsAuthenticated(false);
+    const handleMagicLink = async (e) => {
+        e.preventDefault();
+        setIsLoggingIn(true);
+        setLoginError(false);
+
+        const { error } = await loginWithMagicLink(username);
+
+        if (error) {
+            setLoginError(true);
+        } else {
+            setMagicLinkSent(true);
+        }
+        setIsLoggingIn(false);
+    };
+
+    const handleLogout = async () => {
+        await logout();
     };
 
     const handleOpenModal = () => setIsModalOpen(true);
@@ -124,54 +203,104 @@ const Home = () => {
         navigate(`/catalog?model=${encodeURIComponent(model)}`);
     };
 
-    if (!isAuthenticated) {
+    if (isLoading) {
+        return (
+            <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+                <div className="flex flex-col items-center gap-4">
+                    <div className="w-12 h-12 border-4 border-blue-600/20 border-t-blue-600 rounded-full animate-spin"></div>
+                    <p className="text-gray-400 text-xs font-bold uppercase tracking-widest animate-pulse">Sincronizando StokOS...</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (!user) {
         return (
             <div className="flex-1 flex flex-col items-center justify-center bg-slate-50 min-h-screen p-4 animate-fade-in">
                 <div className="w-full max-w-sm bg-white border border-gray-200 rounded-2xl shadow-xl shadow-gray-200/50 p-8 flex flex-col items-center">
 
-                    <img src="/ailtonmotopecas.png" alt="Ailton Moto Peças Logo" className="w-auto h-20 object-contain mb-8 origin-bottom hover:scale-105 transition-transform" />
+                    <img src={store?.logo_url || "/stokos_icon.png"} alt="Store Logo" className="w-auto h-20 object-contain mb-8 origin-bottom hover:scale-105 transition-transform rounded-xl" />
 
                     <div className="w-full flex flex-col gap-1 text-center mb-8">
                         <h1 className="text-2xl font-black text-gray-900 tracking-tight">
-                            Acesso Restrito
+                            {store?.name || 'Acesso StokOS'}
                         </h1>
-                        <p className="text-gray-500 text-sm font-medium">Informe credenciais para gerir o estoque.</p>
+                        <p className="text-gray-500 text-sm font-medium">Escolha como deseja acessar o sistema.</p>
                     </div>
 
-                    <form onSubmit={handleLogin} className="w-full space-y-5">
-                        <div>
-                            <label className="block text-[11px] font-black text-gray-500 uppercase tracking-widest mb-1.5 ml-1">E-mail de Acesso</label>
-                            <input
-                                type="text"
-                                className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium text-gray-900 outline-none"
-                                value={username}
-                                onChange={e => setUsername(e.target.value)}
-                                placeholder="E-mail da Oficina"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-[11px] font-black text-gray-500 uppercase tracking-widest mb-1.5 ml-1">Senha</label>
-                            <input
-                                type="password"
-                                className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium text-gray-900 outline-none"
-                                value={password}
-                                onChange={e => setPassword(e.target.value)}
-                                placeholder="••••••••"
-                            />
-                        </div>
-
-                        {loginError && (
-                            <p className="text-red-500 bg-red-50 p-3 rounded-lg border border-red-100/50 text-xs font-bold text-center mt-2 animate-pulse">Credenciais inválidas.</p>
-                        )}
-
+                    {/* Login Method Toggle */}
+                    <div className="w-full flex p-1 bg-slate-100 rounded-xl mb-6">
                         <button
-                            type="submit"
-                            className="w-full bg-blue-600 hover:bg-blue-700 active:scale-95 active:bg-blue-800 text-white font-bold py-3.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-all mt-4 shadow-md shadow-blue-600/20"
+                            onClick={() => { setLoginMethod('magic_link'); setMagicLinkSent(false); }}
+                            className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${loginMethod === 'magic_link' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
                         >
-                            <LogIn className="w-5 h-5" />
-                            Entrar no Sistema
+                            Link por E-mail
                         </button>
-                    </form>
+                        <button
+                            onClick={() => setLoginMethod('password')}
+                            className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${loginMethod === 'password' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+                        >
+                            Login Manual
+                        </button>
+                    </div>
+
+                    {magicLinkSent ? (
+                        <div className="text-center animate-in fade-in zoom-in">
+                            <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mb-4 mx-auto">
+                                <Check className="w-8 h-8 text-blue-500" />
+                            </div>
+                            <h3 className="text-lg font-bold text-gray-900 mb-2">E-mail Enviado!</h3>
+                            <p className="text-sm text-gray-500 mb-6">Enviamos um link de acesso para <strong>{username}</strong>. Verifique sua caixa de entrada e spam.</p>
+                            <button onClick={() => setMagicLinkSent(false)} className="text-sm font-bold text-blue-600 hover:underline">Tentar outro e-mail</button>
+                        </div>
+                    ) : (
+                        <form onSubmit={loginMethod === 'password' ? handleLogin : handleMagicLink} className="w-full space-y-5">
+                            <div>
+                                <label className="block text-[11px] font-black text-gray-500 uppercase tracking-widest mb-1.5 ml-1">Seu E-mail</label>
+                                <input
+                                    type="email"
+                                    required
+                                    className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium text-gray-900 outline-none"
+                                    value={username}
+                                    onChange={e => setUsername(e.target.value)}
+                                    placeholder="exemplo@oficina.com"
+                                />
+                            </div>
+
+                            {loginMethod === 'password' && (
+                                <div>
+                                    <label className="block text-[11px] font-black text-gray-500 uppercase tracking-widest mb-1.5 ml-1">Senha</label>
+                                    <input
+                                        type="password"
+                                        required
+                                        className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium text-gray-900 outline-none"
+                                        value={password}
+                                        onChange={e => setPassword(e.target.value)}
+                                        placeholder="••••••••"
+                                    />
+                                </div>
+                            )}
+
+                            {loginError && (
+                                <p className="text-red-500 bg-red-50 p-3 rounded-lg border border-red-100/50 text-xs font-bold text-center mt-2 animate-pulse">
+                                    {loginMethod === 'password' ? 'Credenciais inválidas.' : 'Erro ao enviar link. Verifique o e-mail.'}
+                                </p>
+                            )}
+
+                            <button
+                                type="submit"
+                                disabled={isLoggingIn}
+                                className={`w-full bg-blue-600 hover:bg-blue-700 active:scale-95 active:bg-blue-800 text-white font-bold py-3.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-all mt-4 shadow-md shadow-blue-600/20 ${isLoggingIn ? 'opacity-70 cursor-not-allowed' : ''}`}
+                            >
+                                {isLoggingIn ? (
+                                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                ) : (
+                                    <LogIn className="w-5 h-5" />
+                                )}
+                                {isLoggingIn ? 'Processando...' : (loginMethod === 'password' ? 'Entrar Manualmente' : 'Receber Link por E-mail')}
+                            </button>
+                        </form>
+                    )}
                 </div>
 
                 <div className="mt-16 flex flex-col items-center opacity-70 hover:opacity-100 transition-opacity">
@@ -182,22 +311,46 @@ const Home = () => {
         );
     }
 
+    if (user && !store) {
+        return (
+            <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+                <div className="flex flex-col items-center gap-4">
+                    <div className="w-12 h-12 border-4 border-blue-600/20 border-t-blue-600 rounded-full animate-spin"></div>
+                    <p className="text-gray-400 text-xs font-bold uppercase tracking-widest animate-pulse">Sincronizando Perfil e Oficina...</p>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="flex-1 flex flex-col items-center justify-between bg-slate-50 min-h-screen py-6 px-4 md:py-10 md:px-8">
 
             {/* Header Logado */}
-            <div className="w-full max-w-5xl mx-auto flex justify-between items-center mb-10 md:mb-16 animate-fade-in bg-white/50 backdrop-blur-md px-6 py-4 rounded-2xl border border-gray-200 shadow-sm">
-                <div className="flex items-center gap-4">
-                    <img src="/ailtonmotopecas.png" alt="Ailton Moto Peças" className="h-16 object-contain" />
-                    <div className="h-4 w-px bg-gray-300 hidden sm:block"></div>
-                    <span className="text-sm font-bold text-gray-400 hidden sm:block uppercase tracking-wider">Dashboard</span>
+            <div className="w-full max-w-5xl mx-auto flex flex-col sm:flex-row justify-between items-center mb-6 md:mb-16 animate-fade-in bg-white/50 backdrop-blur-md px-6 py-4 rounded-2xl border border-gray-200 shadow-sm gap-4 sm:gap-0">
+                <div className="flex items-center gap-3 sm:gap-4 w-full sm:w-auto">
+                    <img src={store?.logo_url || "https://qmknlcsxnyeqmfjlnhml.supabase.co/storage/v1/object/public/stokos-images/ailtonmotopecas.png"} alt={store?.name} className="h-12 w-12 sm:h-16 sm:w-16 object-contain rounded-lg bg-white p-1 flex-shrink-0 border border-gray-100 shadow-sm" />
+                    <div className="h-8 w-px bg-gray-200 hidden sm:block"></div>
+                    <div className="flex flex-col min-w-0">
+                        <span className="text-[10px] font-black text-gray-500 uppercase tracking-tight mb-0.5">
+                            Seja Bem-vindo,
+                        </span>
+                        <h2 className="text-sm sm:text-lg font-black text-gray-900 uppercase tracking-tight leading-none mb-1 truncate">
+                            {profile?.full_name?.split(' ')[0] || user?.email?.split('@')[0]}
+                        </h2>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[10px] font-bold text-blue-600 uppercase tracking-widest truncate max-w-[150px] sm:max-w-none">{store?.name || 'StokOS'}</span>
+                            <span className="w-1 h-1 bg-gray-300 rounded-full hidden xs:block"></span>
+                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest hidden xs:block">Dashboard</span>
+                        </div>
+                    </div>
                 </div>
-                <div className="flex items-center gap-3">
-                    <button onClick={() => navigate('/settings')} title="Configurações do Sistema" className="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-                        <Settings className="w-5 h-5" />
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 border-gray-100 pt-3 sm:pt-0">
+                    <button onClick={() => navigate('/settings')} title="Configurações do Sistema" className="flex items-center gap-2 pr-4 sm:pr-0 sm:p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors group">
+                        <Settings className="w-5 h-5 group-hover:rotate-90 transition-transform duration-500" />
+                        <span className="text-[10px] font-bold uppercase tracking-widest sm:hidden">Ajustes</span>
                     </button>
-                    <button onClick={handleLogout} className="text-sm font-bold bg-white border border-gray-200 shadow-sm px-4 py-2 rounded-lg text-gray-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors">
-                        Sair
+                    <button onClick={handleLogout} className="text-[11px] font-black bg-white border border-gray-200 shadow-sm px-6 py-2 rounded-xl text-gray-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-all flex items-center gap-2 active:scale-95 uppercase tracking-widest">
+                        Sair do Sistema
                     </button>
                 </div>
             </div>
@@ -214,11 +367,11 @@ const Home = () => {
                         <img src="/stokos_icon.png" alt="StokOS Admin Icon" className="w-full h-full object-contain" />
                     </div>
 
-                    <h1 className="text-4xl font-black text-gray-900 mb-4 tracking-tight leading-tight relative z-10">
+                    <h1 className="text-3xl md:text-5xl font-black text-gray-900 mb-4 tracking-tight leading-[1.1] max-w-sm relative z-10">
                         Controle Central <br className="hidden md:block" /> de Inventário
                     </h1>
-                    <p className="text-gray-500 text-base mb-10 max-w-md font-medium leading-relaxed relative z-10">
-                        Acesso administrativo ao banco de dados StokOS. Consulte peças, atualize valores de fornecedores e controle o nível crítico de estoque da oficina.
+                    <p className="text-gray-500 text-sm md:text-base mb-10 max-w-sm font-medium leading-relaxed relative z-10">
+                        Gerencie seu estoque de peças, controle fornecedores e visualize o fluxo financeiro da sua oficina em tempo real.
                     </p>
 
                     <button
@@ -233,74 +386,119 @@ const Home = () => {
                 {/* Surprise: Quick Analytics Dashboard Widget */}
                 <div className="flex flex-col gap-4 w-full lg:w-[340px]">
 
-                    {/* Caixa Diário */}
-                    <div className="bg-gradient-to-br from-gray-900 to-gray-800 border border-gray-800 rounded-[1.5rem] p-6 shadow-xl shadow-gray-900/20 text-white flex flex-col gap-4 relative overflow-hidden group">
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl -z-0 pointer-events-none translate-x-1/2 -translate-y-1/2"></div>
+                    {/* Painel Financeiro Consolidado */}
+                    <div className="bg-white border border-gray-200 rounded-[2rem] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col gap-6 relative overflow-hidden group">
 
-                        <div className="flex justify-between items-start relative z-10">
-                            <div>
-                                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1 flex justify-between items-center gap-2">
-                                    <span>Caixa Diário (Físico)</span>
-                                </p>
-
-                                <div className="mt-0 mb-1">
-                                    {isEditingCash ? (
-                                        <div className="flex items-center gap-2 animate-in fade-in slide-in-from-left-2">
-                                            <div className="relative">
-                                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-white/50">R$</span>
-                                                <input
-                                                    type="number"
-                                                    value={tempCash}
-                                                    onChange={e => setTempCash(e.target.value)}
-                                                    className="w-32 bg-white/10 border border-white/20 rounded-xl pl-8 pr-4 py-1.5 text-2xl font-black text-white outline-none focus:border-blue-400 focus:bg-white/20 transition-all font-mono"
-                                                    step="0.01"
-                                                />
-                                            </div>
-                                            <button onClick={handleSaveCash} className="p-2 rounded-xl bg-green-500/20 text-green-400 hover:bg-green-500/40 hover:text-green-300 transition-colors"><Check className="w-5 h-5" /></button>
-                                            <button onClick={() => setIsEditingCash(false)} className="p-2 rounded-xl bg-red-500/20 text-red-400 hover:bg-red-500/40 hover:text-red-300 transition-colors"><X className="w-5 h-5" /></button>
-                                        </div>
-                                    ) : (
-                                        <div className="flex items-center gap-3 group/edit">
-                                            <h3 className="text-4xl font-black text-white tracking-tight cursor-pointer" onClick={() => setIsEditingCash(true)} title="Clique para editar o valor em Caixa">
-                                                {privacyMode ? '****,**' : (stats.caixa.inicial || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                                            </h3>
-                                            <button
-                                                onClick={() => setIsEditingCash(true)}
-                                                className="text-gray-400 hover:text-white transition-opacity p-1.5 bg-white/5 hover:bg-white/10 rounded-lg"
-                                                title="Editar Valor do Caixa Físico"
-                                            >
-                                                <Pencil className="w-4 h-4" />
-                                            </button>
-                                        </div>
-                                    )}
+                        <div className="flex flex-col gap-1">
+                            <span className="text-[10px] font-black text-blue-600 uppercase tracking-widest">Resumo Financeiro Individual</span>
+                            <div className="flex justify-between items-center">
+                                <div className="flex flex-col">
+                                    <h3 className="text-xl font-black text-gray-900 tracking-tight">Caixa do Dia</h3>
+                                    <span className="text-[9px] font-bold text-gray-400 uppercase tracking-tighter">Desde 00:00 - Hoje</span>
                                 </div>
-
-                                <p className="text-[10px] text-gray-400 font-bold mt-1 tracking-widest uppercase flex items-center gap-1.5">
-                                    Soma Vendas Hoje: <span className="text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded">{stats.caixa.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
-                                </p>
+                                <button
+                                    onClick={() => setIsEditingCash(true)}
+                                    className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all"
+                                    title="Ajustar Abertura"
+                                >
+                                    <Pencil className="w-4 h-4" />
+                                </button>
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-2 mt-1 relative z-10">
-                            <div className="bg-white/10 rounded-xl p-3 border border-white/5 flex flex-col justify-center items-center">
-                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">D</div>
-                                <div className="text-xs font-bold text-white text-center">
-                                    {privacyMode ? '***' : stats.caixa.dinheiro.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                </div>
+                        <div className="flex flex-col gap-2">
+                            <div className="flex items-end justify-between">
+                                <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">Saldo em Espécie</span>
+                                {isEditingCash && (
+                                    <div className="flex items-center gap-2 mb-2 animate-in fade-in slide-in-from-right-2">
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            value={tempCash}
+                                            onChange={e => setTempCash(Math.max(0, parseFloat(e.target.value) || 0).toString())}
+                                            className="w-24 bg-slate-50 border border-blue-200 rounded-lg px-2 py-1 text-sm font-bold text-blue-700 outline-none"
+                                            step="0.01"
+                                        />
+                                        <button onClick={handleSaveCash} className="text-green-600 hover:scale-110 transition-transform"><Check className="w-4 h-4" /></button>
+                                        <button onClick={() => setIsEditingCash(false)} className="text-red-400 hover:scale-110 transition-transform"><X className="w-4 h-4" /></button>
+                                    </div>
+                                )}
                             </div>
-                            <div className="bg-white/10 rounded-xl p-3 border border-white/5 flex flex-col justify-center items-center">
-                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">P</div>
-                                <div className="text-xs font-bold text-white text-center">
-                                    {privacyMode ? '***' : stats.caixa.pix.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                </div>
-                            </div>
-                            <div className="bg-white/10 rounded-xl p-3 border border-white/5 flex flex-col justify-center items-center">
-                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">C</div>
-                                <div className="text-xs font-bold text-white text-center">
-                                    {privacyMode ? '***' : stats.caixa.cartao.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+
+                            <div className="bg-slate-900 rounded-3xl p-6 text-white shadow-xl relative overflow-hidden group/card border border-slate-800">
+                                {/* Decorative elements */}
+                                <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/20 rounded-full blur-2xl -z-0"></div>
+
+                                <div className="relative z-10">
+                                    <div className="flex justify-between items-start mb-4">
+                                        <div>
+                                            <span className="text-[9px] font-black text-blue-400 uppercase tracking-widest block mb-1 opacity-80">Total em Dinheiro</span>
+                                            <h4 className="text-4xl font-black tracking-tighter tabular-nums leading-none">
+                                                {privacyMode ? '****,**' : (stats.caixa.inicial + stats.caixa.dinheiro - stats.caixa.saidas).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                            </h4>
+                                        </div>
+                                        <div className="p-2 bg-white/10 rounded-xl border border-white/10">
+                                            <Database className="w-5 h-5 text-blue-400" />
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-4 pt-4 border-t border-white/5">
+                                        <div className="flex flex-col">
+                                            <span className="text-[8px] font-black text-white/40 uppercase tracking-widest">Abertura</span>
+                                            <span className="text-xs font-bold text-white/90 tabular-nums">{stats.caixa.inicial.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                        </div>
+                                        <div className="flex flex-col text-right">
+                                            <span className="text-[8px] font-black text-white/40 uppercase tracking-widest">Saídas</span>
+                                            <span className="text-xs font-bold text-rose-400 tabular-nums">-{stats.caixa.saidas.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="bg-slate-50 border border-gray-100 rounded-2xl p-4 flex flex-col gap-1">
+                                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">PIX (Banco)</span>
+                                <span className="text-lg font-black text-gray-900 leading-none">
+                                    {privacyMode ? '****,**' : stats.caixa.pix.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                </span>
+                            </div>
+                            <div className="bg-slate-50 border border-gray-100 rounded-2xl p-4 flex flex-col gap-1">
+                                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Cartões</span>
+                                <span className="text-lg font-black text-gray-900 leading-none">
+                                    {privacyMode ? '****,**' : stats.caixa.cartao.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                </span>
+                            </div>
+                        </div>
+
+                        <button
+                            onClick={() => setIsCashFlowOpen(true)}
+                            className="w-full bg-slate-50 hover:bg-rose-50 border border-gray-100 hover:border-rose-100 text-gray-500 hover:text-rose-600 py-3 rounded-2xl text-[11px] font-black uppercase tracking-widest flex items-center justify-center gap-2 transition-all active:scale-95"
+                        >
+                            <ArrowDownRight className="w-4 h-4" />
+                            Lançar Saída / Despesa
+                        </button>
+
+                    </div>
+
+                    {/* CRM Shortcut Widget */}
+                    <div
+                        onClick={() => navigate('/customers')}
+                        className="bg-white border border-gray-200 rounded-[1.5rem] p-6 flex flex-col gap-4 shadow-[0_8px_30px_rgb(0,0,0,0.03)] hover:border-blue-300 hover:shadow-md transition-all cursor-pointer group animate-slide-up"
+                    >
+                        <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600 border border-blue-100 group-hover:bg-blue-100 transition-colors">
+                                <Users className="w-6 h-6" />
+                            </div>
+                            <div className="flex-1">
+                                <h3 className="text-lg font-black text-gray-900 leading-tight">Gestão de Clientes</h3>
+                                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-0.5">Acessar CRM</p>
+                            </div>
+                            <ChevronRight className="w-5 h-5 text-gray-300 group-hover:text-blue-500 group-hover:translate-x-1 transition-all" />
+                        </div>
+                        <p className="text-xs text-gray-500 font-medium leading-relaxed">
+                            Controle o cadastro de clientes, veja o histórico de compras e gerencie ordens de serviço.
+                        </p>
                     </div>
 
                     <div className="bg-white border border-gray-200 rounded-[1.5rem] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.03)] flex items-center gap-5 hover:border-blue-300 hover:shadow-md transition-all group cursor-default">
@@ -373,6 +571,12 @@ const Home = () => {
             <ComandaModal
                 isOpen={isComandaOpen}
                 onClose={() => setIsComandaOpen(false)}
+                onSuccess={() => setRefreshTrigger(prev => prev + 1)}
+            />
+
+            <CashFlowModal
+                isOpen={isCashFlowOpen}
+                onClose={() => setIsCashFlowOpen(false)}
                 onSuccess={() => setRefreshTrigger(prev => prev + 1)}
             />
 

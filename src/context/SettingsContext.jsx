@@ -1,16 +1,23 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 
+import { useStore } from './StoreContext';
+
 const SettingsContext = createContext();
 
 export function SettingsProvider({ children }) {
+    const { store } = useStore();
     // Privacy mode
     const [privacyMode, setPrivacyMode] = useState(() => localStorage.getItem('privacyMode') === 'true');
 
     // Legacy Custom categories state
     const [categories, setCategories] = useState(() => {
-        const saved = localStorage.getItem('categories');
-        if (saved) return JSON.parse(saved);
+        try {
+            const saved = localStorage.getItem('categories');
+            if (saved) return JSON.parse(saved);
+        } catch (e) {
+            console.error("Error parsing categories from localStorage:", e);
+        }
         return [
             { name: 'Motor', subcategories: ['Pistão', 'Vela', 'Biela', 'Junta'] },
             { name: 'Transmissão', subcategories: ['Corrente', 'Coroa', 'Pinhão'] },
@@ -29,6 +36,7 @@ export function SettingsProvider({ children }) {
     const [brands, setBrands] = useState([]);
 
     useEffect(() => {
+        if (!store) return;
         // Fetch relational metadata on boot
         const fetchRelations = async () => {
             const [
@@ -36,9 +44,9 @@ export function SettingsProvider({ children }) {
                 { data: modData, error: modErr },
                 { data: brandData, error: brandErr }
             ] = await Promise.all([
-                supabase.from('suppliers').select('*').order('name'),
-                supabase.from('motorcycle_models').select('*').order('name'),
-                supabase.from('marcas').select('*').order('name')
+                supabase.from('suppliers').select('*').eq('store_id', store.id).order('name'),
+                supabase.from('motorcycle_models').select('*').eq('store_id', store.id).order('name'),
+                supabase.from('marcas').select('*').eq('store_id', store.id).order('name')
             ]);
 
             if (supData && !supErr) setSuppliers(supData);
@@ -46,7 +54,7 @@ export function SettingsProvider({ children }) {
             if (brandData && !brandErr) setBrands(brandData);
         };
         fetchRelations();
-    }, []);
+    }, [store]);
 
     // Ensure dark mode is forcibly disabled for all legacy cached users
     useEffect(() => {
@@ -93,7 +101,8 @@ export function SettingsProvider({ children }) {
 
     // --- Relational Methods (Supabase) ---
     const addSupplier = async (name) => {
-        const { data, error } = await supabase.from('suppliers').insert([{ name }]).select();
+        if (!store) return;
+        const { data, error } = await supabase.from('suppliers').insert([{ name, store_id: store.id }]).select();
         if (data && !error) setSuppliers(prev => [...prev, data[0]].sort((a, b) => a.name.localeCompare(b.name)));
     };
     const removeSupplier = async (id) => {
@@ -102,7 +111,8 @@ export function SettingsProvider({ children }) {
     };
 
     const addMotorcycleModel = async (name) => {
-        const { data, error } = await supabase.from('motorcycle_models').insert([{ name }]).select();
+        if (!store) return;
+        const { data, error } = await supabase.from('motorcycle_models').insert([{ name, store_id: store.id }]).select();
         if (data && !error) setMotorcycleModels(prev => [...prev, data[0]].sort((a, b) => a.name.localeCompare(b.name)));
     };
     const removeMotorcycleModel = async (id) => {
@@ -111,7 +121,8 @@ export function SettingsProvider({ children }) {
     };
 
     const addBrand = async (name) => {
-        const { data, error } = await supabase.from('marcas').insert([{ name }]).select();
+        if (!store) return;
+        const { data, error } = await supabase.from('marcas').insert([{ name, store_id: store.id }]).select();
         if (data && !error) setBrands(prev => [...prev, data[0]].sort((a, b) => a.name.localeCompare(b.name)));
     };
     const removeBrand = async (id) => {

@@ -8,11 +8,14 @@ import ComandaModal from '../components/ComandaModal';
 import { supabase } from '../supabaseClient';
 import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
 
+import { useStore } from '../context/StoreContext';
+
 const useQuery = () => {
     return new URLSearchParams(useLocation().search);
 };
 
 const PartsCatalog = () => {
+    const { store, user } = useStore();
     const query = useQuery();
     const navigate = useNavigate();
     const selectedModel = query.get('model') || 'Oficina Geral';
@@ -30,8 +33,17 @@ const PartsCatalog = () => {
     const [partToDelete, setPartToDelete] = useState(null);
 
     const fetchParts = async () => {
+        if (!store) return;
         setLoading(true);
-        let queryBuilder = supabase.from('parts').select('*').order('categoria', { ascending: true });
+        let queryBuilder = supabase.from('parts')
+            .select(`
+                *,
+                suppliers:fornecedor_id (
+                    name
+                )
+            `)
+            .eq('store_id', store.id)
+            .order('categoria', { ascending: true });
 
         if (selectedModel !== 'Oficina Geral') {
             queryBuilder = queryBuilder.or(`modelos_compativeis.cs.{"${selectedModel}"},modelos_compativeis.is.null,modelos_compativeis.eq.{}`);
@@ -48,9 +60,11 @@ const PartsCatalog = () => {
     };
 
     useEffect(() => {
-        auditLogger(AUDIT_ACTIONS.CATALOG_VIEWED, { model: selectedModel });
-        fetchParts();
-    }, [selectedModel]);
+        if (store) {
+            auditLogger(AUDIT_ACTIONS.CATALOG_VIEWED, { model: selectedModel });
+            fetchParts();
+        }
+    }, [selectedModel, store]);
 
     const handleSearch = (term) => {
         setSearchTerm(term);
@@ -59,7 +73,8 @@ const PartsCatalog = () => {
             item.marca?.toLowerCase().includes(term.toLowerCase()) ||
             item.fornecedor?.toLowerCase().includes(term.toLowerCase()) ||
             item.categoria?.toLowerCase().includes(term.toLowerCase()) ||
-            item.subcategoria?.toLowerCase().includes(term.toLowerCase())
+            item.subcategoria?.toLowerCase().includes(term.toLowerCase()) ||
+            item.identificacao_ano?.toLowerCase().includes(term.toLowerCase())
         );
 
         setItems(filtered);
@@ -87,28 +102,32 @@ const PartsCatalog = () => {
     };
 
     const confirmDeletePart = async () => {
-        if (!partToDelete) return;
-        const { error } = await supabase.from('parts').delete().eq('id', partToDelete);
+        if (!partToDelete || !store) return;
+        const { error } = await supabase.from('parts').delete().eq('id', partToDelete).eq('store_id', store.id);
         if (error) {
             alert('Erro ao excluir: ' + error.message);
         } else {
+            auditLogger(AUDIT_ACTIONS.PART_DELETED, { partId: partToDelete }, user?.id, store.id);
             fetchParts();
         }
         setPartToDelete(null);
     };
 
     const handleSavePart = async (formData) => {
-        // Remover colunas auto-geradas ou exclusivas do banco
-        const { id, created_at, media_estoque, ...payload } = formData;
+        if (!store) return;
+        // Remover colunas auto-geradas ou virtuais (joins) exclusivas do banco
+        const { id, created_at, media_estoque, suppliers, ...payload } = formData;
 
         if (editingPart) {
             const { error } = await supabase
                 .from('parts')
                 .update(payload)
-                .eq('id', editingPart.id);
+                .eq('id', editingPart.id)
+                .eq('store_id', store.id);
 
             if (error) alert('Erro ao atualizar: ' + error.message);
             else {
+                auditLogger(AUDIT_ACTIONS.PART_UPDATED, { partId: editingPart.id, name: payload.nome }, user?.id, store.id);
                 setIsEditorOpen(false);
                 fetchParts();
             }
@@ -116,10 +135,11 @@ const PartsCatalog = () => {
             const newId = `pt-${Date.now()}`;
             const { error } = await supabase
                 .from('parts')
-                .insert({ id: newId, ...payload });
+                .insert({ id: newId, ...payload, store_id: store.id });
 
             if (error) alert('Erro ao inserir: ' + error.message);
             else {
+                auditLogger(AUDIT_ACTIONS.PART_CREATED, { partId: newId, name: payload.nome }, user?.id, store.id);
                 setIsEditorOpen(false);
                 fetchParts();
             }
