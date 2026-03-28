@@ -205,7 +205,7 @@ const Customers = () => {
                                             className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all"
                                             title="Editar Cliente"
                                         >
-                                            <Search className="w-5 h-5" /> {/* Using Search as a proxy for Edit icon for now as Pencil is not imported, wait let me check imports */}
+                                            <Pencil className="w-5 h-5" />
                                         </button>
                                         <button
                                             onClick={() => handleDeleteCustomer(selectedCustomer.id)}

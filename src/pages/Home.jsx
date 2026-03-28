@@ -43,67 +43,80 @@ const Home = () => {
     useEffect(() => {
         if (user && store) {
             const fetchStats = async () => {
-                const { data, error } = await supabase.from('parts').select('*').eq('store_id', store.id);
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = String(now.getMonth() + 1).padStart(2, '0');
+                const day = String(now.getDate()).padStart(2, '0');
+                const todayIsoStr = `${year}-${month}-${day}`;
 
-                const today = new Date();
-                today.setHours(0, 0, 0, 0);
+                const todayMidnight = new Date();
+                todayMidnight.setHours(0, 0, 0, 0);
+
                 let cxDinheiro = 0, cxPix = 0, cxCartao = 0, cxTotal = 0, cxSaidas = 0;
+                let valorInicialNoBanco = 0;
 
-                // 1. Fetch Initial Cash for today
-                const todayIsoStr = today.toISOString().split('T')[0];
-                const { data: caixaData } = await supabase.from('caixa_diario')
-                    .select('valor_inicial')
-                    .eq('store_id', store.id)
-                    .eq('data', todayIsoStr)
-                    .maybeSingle();
+                try {
+                    // 1. Fetch Initial Cash for today
+                    const { data: caixaData } = await supabase.from('caixa_diario')
+                        .select('valor_inicial')
+                        .eq('store_id', store.id)
+                        .eq('data', todayIsoStr)
+                        .maybeSingle();
 
-                const valorInicialNoBanco = caixaData ? parseFloat(caixaData.valor_inicial) : 0;
-                setTempCash(valorInicialNoBanco.toFixed(2));
+                    if (caixaData) {
+                        valorInicialNoBanco = parseFloat(caixaData.valor_inicial) || 0;
+                        setTempCash(valorInicialNoBanco.toFixed(2));
+                    } else {
+                        setTempCash('0.00');
+                    }
 
-                // 2. Fetch Daily Transactions (from notas - sales)
-                const { data: notasData } = await supabase.from('notas')
-                    .select('conteudo_recibo')
-                    .eq('store_id', store.id)
-                    .gte('created_at', today.toISOString());
+                    // 2. Fetch Daily Transactions (from notas - sales)
+                    const { data: notasData } = await supabase.from('notas')
+                        .select('conteudo_recibo')
+                        .eq('store_id', store.id)
+                        .gte('created_at', todayMidnight.toISOString());
 
-                if (notasData) {
-                    notasData.forEach(nota => {
-                        const c = typeof nota.conteudo_recibo === 'string' ? JSON.parse(nota.conteudo_recibo) : nota.conteudo_recibo;
-                        const pgtos = (c.pagamento || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
-                        const value = parseFloat(c.total || 0);
+                    if (notasData) {
+                        notasData.forEach(nota => {
+                            const c = typeof nota.conteudo_recibo === 'string' ? JSON.parse(nota.conteudo_recibo) : nota.conteudo_recibo;
+                            const pgtos = (c.pagamento || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+                            const value = parseFloat(c.total || 0);
 
-                        const activePgtos = pgtos.filter(p => !['FIADO', 'PENDENTE'].includes(p));
-                        if (activePgtos.length === 0 && pgtos.length > 0) {
-                            // If only fiado, it doesn't count for physical cash now
-                        } else {
-                            if (activePgtos.length === 0) activePgtos.push('DINHEIRO');
-                            const splitVal = value / activePgtos.length;
-                            cxTotal += value;
+                            const activePgtos = pgtos.filter(p => !['FIADO', 'PENDENTE'].includes(p));
+                            if (activePgtos.length > 0 || pgtos.length === 0) {
+                                if (activePgtos.length === 0) activePgtos.push('DINHEIRO');
+                                const splitVal = value / activePgtos.length;
+                                cxTotal += value;
 
-                            activePgtos.forEach(p => {
-                                if (p.includes('DINHEIRO')) cxDinheiro += splitVal;
-                                else if (p.includes('PIX')) cxPix += splitVal;
-                                else if (p.includes('CRÉDITO') || p.includes('DÉBITO') || p.includes('CARTÃO')) cxCartao += splitVal;
-                                else cxDinheiro += splitVal; // Default to Dinheiro if unknown
-                            });
-                        }
-                    });
-                }
+                                activePgtos.forEach(p => {
+                                    if (p.includes('DINHEIRO')) cxDinheiro += splitVal;
+                                    else if (p.includes('PIX')) cxPix += splitVal;
+                                    else if (p.includes('CRÉDITO') || p.includes('DÉBITO') || p.includes('CARTÃO')) cxCartao += splitVal;
+                                    else cxDinheiro += splitVal;
+                                });
+                            }
+                        });
+                    }
 
-                // 3. Fetch Cash Flow (Saídas/Entradas)
-                const { data: cashFlowData } = await supabase.from('cash_flow')
-                    .select('amount, type')
-                    .eq('store_id', store.id)
-                    .gte('created_at', today.toISOString());
+                    // 3. Fetch Cash Flow (Saídas/Entradas)
+                    const { data: cashFlowData } = await supabase.from('cash_flow')
+                        .select('amount, type')
+                        .eq('store_id', store.id)
+                        .gte('created_at', todayMidnight.toISOString());
 
-                if (cashFlowData) {
-                    cashFlowData.forEach(cf => {
-                        if (cf.type === 'saida') cxSaidas += parseFloat(cf.amount);
-                        else if (cf.type === 'entrada') cxDinheiro += parseFloat(cf.amount);
-                    });
+                    if (cashFlowData) {
+                        cashFlowData.forEach(cf => {
+                            if (cf.type === 'saida') cxSaidas += parseFloat(cf.amount);
+                            else if (cf.type === 'entrada') cxDinheiro += parseFloat(cf.amount);
+                        });
+                    }
+                } catch (err) {
+                    console.error('Erro ao calcular financeiro:', err);
                 }
 
                 // 4. Calculate Inventory Stats
+                const { data, error } = await supabase.from('parts').select('*').eq('store_id', store.id);
+
                 let totalItemsCount = 0;
                 let totalInventoryValue = 0;
                 let lowStockCount = 0;
@@ -140,7 +153,11 @@ const Home = () => {
 
     const handleSaveCash = async () => {
         if (!store || !user) return;
-        const todayIso = new Date().toISOString().split('T')[0];
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        const todayIso = `${year}-${month}-${day}`;
         const val = parseFloat(tempCash) || 0;
 
         const { error } = await supabase.from('caixa_diario').upsert({
