@@ -2,7 +2,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Status-Pronto_para_Produção-emerald?style=for-the-badge" alt="Status">
-  <img src="https://img.shields.io/badge/Versão-3.5.3-blue?style=for-the-badge" alt="Versão">
+  <img src="https://img.shields.io/badge/Versão-3.5.4-blue?style=for-the-badge" alt="Versão">
   <img src="https://img.shields.io/badge/React-18.3-cyan?style=for-the-badge" alt="React">
   <img src="https://img.shields.io/badge/Supabase-Backend-green?style=for-the-badge" alt="Supabase">
 </p>
