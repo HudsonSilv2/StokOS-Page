@@ -41,3 +41,34 @@
     transform: translateY(0);
   }
 }
+
+/* Print: only show the receipt, hide everything else */
+@media print {
+
+  /* Hide everything */
+  body * {
+    visibility: hidden !important;
+  }
+
+  /* Show only the receipt and its contents */
+  #digital-receipt,
+  #digital-receipt *,
+  #reprint-receipt,
+  #reprint-receipt * {
+    visibility: visible !important;
+  }
+
+  /* Position the receipt at top-left for clean print */
+  #digital-receipt,
+  #reprint-receipt {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 300px !important;
+    margin: 0 !important;
+    padding: 10px !important;
+    background: white !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+}

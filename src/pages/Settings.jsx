@@ -4,7 +4,7 @@ import { useStore } from '../context/StoreContext';
 import { useSettings } from '../context/SettingsContext';
 import { supabase } from '../supabaseClient';
 import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
-import { ChevronLeft, Settings as SettingsIcon, Package, User, ShieldAlert, FileOutput, Plus, Trash2, AlertTriangle, ShoppingBag, Download, X, Loader2 } from 'lucide-react';
+import { ChevronLeft, Settings as SettingsIcon, Package, User, ShieldAlert, FileOutput, Plus, Trash2, AlertTriangle, ShoppingBag, Download, X, Loader2, Printer } from 'lucide-react';
 import { formatBRL, downloadCSV, buildReceiptHTML } from '../utils';
 import { toPng } from 'html-to-image';
 
@@ -764,9 +764,16 @@ const Settings = () => {
                             <div className="px-6 py-4 border-t border-gray-100 bg-gray-50/50 flex gap-3">
                                 <button
                                     onClick={() => setPreviewNota(null)}
-                                    className="flex-1 py-3 bg-white border border-gray-200 rounded-xl font-black text-xs uppercase tracking-widest text-gray-600 hover:bg-gray-50 transition-colors active:scale-95"
+                                    className="py-3 px-4 bg-white border border-gray-200 rounded-xl font-black text-xs uppercase tracking-widest text-gray-600 hover:bg-gray-50 transition-colors active:scale-95"
                                 >
                                     Fechar
+                                </button>
+                                <button
+                                    onClick={() => window.print()}
+                                    className="flex-1 py-3 bg-white border border-gray-200 rounded-xl font-black text-xs uppercase tracking-widest text-gray-600 flex items-center justify-center gap-2 hover:border-blue-300 hover:text-blue-600 transition-all active:scale-95"
+                                >
+                                    <Printer className="w-4 h-4" />
+                                    Imprimir
                                 </button>
                                 <button
                                     onClick={handleDownloadReceipt}
@@ -774,7 +781,7 @@ const Settings = () => {
                                     className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 active:scale-95 transition-all disabled:opacity-50"
                                 >
                                     {isDownloadingReceipt ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-                                    {isDownloadingReceipt ? 'Gerando...' : 'Baixar Imagem'}
+                                    {isDownloadingReceipt ? 'Gerando...' : 'Baixar'}
                                 </button>
                             </div>
                         </div>
