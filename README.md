@@ -1,71 +1,101 @@
-# 📦 StokOS - Advanced Inventory Management
+# 📦 StokOS - ERP Dashboard & Inventory Manager
 
 <p align="center">
   <img src="https://img.shields.io/badge/Status-Pronto_para_Produção-emerald?style=for-the-badge" alt="Status">
   <img src="https://img.shields.io/badge/Versão-4.1.0-blue?style=for-the-badge" alt="Versão">
-  <img src="https://img.shields.io/badge/React-18.3-cyan?style=for-the-badge" alt="React">
-  <img src="https://img.shields.io/badge/Supabase-Backend-green?style=for-the-badge" alt="Supabase">
+  <img src="https://img.shields.io/badge/Stack-React_|_Tailwind_|_Supabase-purple?style=for-the-badge" alt="Stack">
+  <img src="https://img.shields.io/badge/UX-Mobile_First-orange?style=for-the-badge" alt="UX">
 </p>
 
-<p align="center">
-  ERP completo para gestão de estoque, vendas, controle de caixa e emissão de recibos — otimizado para mobile.
-</p>
+O **StokOS** é uma solução completa de PDV (Ponto de Venda) e Gestão de Estoque desenvolvida especificamente para o segmento de moto peças e varejo técnico. Focado em velocidade, precisão financeira e experiência mobile excepcional.
 
 ---
 
-## 🆕 O Que Há de Novo na v4.1.0
+## 🚀 Funcionalidades Principais
 
-### 📊 Dashboard Analítico & BI
-- **Análise por Período:** Filtros para Hoje, Semana, Mês e Período Personalizado na aba Finanças.
-- **KPIs Automáticos:** Cálculo em tempo real de **Ticket Médio**, **Maior Venda** e **Total de Itens** vendidos.
-- **Rankings Profissionais:** 🥇 Top 5 Peças mais vendidas e Top 5 Clientes por faturamento.
-- **Gráfico de Faturamento Diário:** Visualização de progresso por dia do mês selecionado.
+### � Checkout POS (Ponto de Venda)
+- **Venda em 2 Passos:** Fluxo otimizado para fechar vendas em segundos.
+- **Pagamento Múltiplo:** Divida uma única venda entre Dinheiro, PIX, Cartão (Crédito/Débito) e Fiado com alocação manual de valores.
+- **Identificação de Cliente:** Histórico de compras integrado ao checkout.
 
-### 📱 Mobile UI/UX 2.0
-- **Scroll de Filtros:** Navegação horizontal suave para seleção de períodos em telas pequenas.
-- **Grid de Pagamentos:** Cards de métodos organizados em 2 colunas para melhor aproveitamento de espaço em mobile.
-- **KPIs Responsivos:** Ajuste automático de fontes e empilhamento para máxima legibilidade no celular.
+### 📊 Dashboard & BI (Business Intelligence)
+- **Analytics em Tempo Real:** Ticket Médio, Maior Venda e Volume de Itens.
+- **Rankings de Performance:** Veja quem são seus **Top 5 Clientes** e quais são seus **Top 5 Produtos** por faturamento.
+- **Faturamento Diário:** Gráfico visual de entradas por dia do mês.
+- **Filtros Flexíveis:** Visualize dados de hoje, da semana, do mês ou de períodos personalizados.
 
----
+### 🏷️ Gestão de Estoque
+- **Catálogo Inteligente:** Filtros por Marca, Categoria e Fornecedor.
+- **Lista de Reposição:** Gera automaticamente lista de itens abaixo do estoque mínimo com exportação para CSV.
+- **Audit Log:** Rastro completo de todas as alterações manuais no estoque.
 
-## 📑 Histórico de Versões
-
-### v4.0.0
-- **Pagamento Dividido Inteligente:** Alocação manual de valores por método (sem divisão 50/50 automática).
-- **Impressão Térmica Nativa:** Botão de impressão com CSS isolado para recibos físicos.
-- **Single Source of Truth:** Uso exclusivo da tabela `cash_flow`. Bug de caixa duplicado resolvido.
-- **Módulo `utils.js`:** Centralização de formatters e geradores para redução de código duplicado.
-
-### v3.5.0
-- **Checkout Multi-Step (POS):** Fluxo em 2 passos (Seleção → Pagamento).
-- **Identidade Visual Premium:** Redesign do Dashboard com gradientes e tipografia moderna.
+### 🧾 Documentação & Comprovantes
+- **Recibo Digital:** Geração automática de comprovantes em PNG.
+- **Impressão Térmica:** Suporte nativo para impressoras de 58mm/80mm (ESC/POS).
+- **Histórico Imutável:** Todas as notas geradas ficam salvas para consulta e re-impressão em segundos.
 
 ---
 
-## 🛠️ Stack Tecnológica
+## � Guia de Uso (Wiki)
 
-| Camada | Tecnologia | Motivo |
-| :--- | :--- | :--- |
-| **Frontend** | React + Vite | Componentização, performance e HMR. |
-| **Estilização** | Tailwind CSS v4 | Estilização responsiva baseada em tokens. |
-| **Backend/DB** | Supabase (PostgreSQL) | Banco relacional, RLS e autenticação. |
-| **Ícones** | Lucide React | Ícones vetoriais modernos e leves. |
-| **Captura de Imagem** | html-to-image | Conversão de recibos em PNG. |
+### 1. Realizando uma Venda Composta
+1. Vá para a aba **Início/Comandas**.
+2. Adicione as peças ao carrinho.
+3. No Checkout, selecione as formas de pagamento (ex: Dinheiro e PIX).
+4. Insira os valores exatos recebidos em cada campo. O sistema validará se a soma bate com o total.
+5. Digite o nome do cliente e clique em **Concluir Venda**.
+
+### 2. Consultando o Analytics
+1. Acesse **Configurações > Aba Finanças**.
+2. Escolha o período desejado (Hoje, Mês, etc.).
+3. Os cards de KPI e os Rankings de "Mais Vendidos" serão atualizados instantaneamente.
+4. Use o gráfico diário para identificar os dias de maior movimento na loja.
+
+### 3. Ajustando o Estoque
+1. Vá em **Configurações > Aba Geral**.
+2. Adicione as Categorias, Marcas e Fornecedores que sua loja utiliza.
+3. No **Estoque**, adicione os produtos vinculando-os a essas informações.
+4. Defina o **Estoque Mínimo** para que o sistema te avise quando precisar comprar mais peças.
 
 ---
 
-## 📊 Fluxos Acadêmicos
+## 🛠️ Detalhes Técnicos
 
-### 🔄 Fluxo de Venda (Checkout POS)
-```mermaid
-graph TD
-    A[Início: Carrinho] --> B{Possui Itens?}
-    B -- Sim --> D[Passo 1: Seleção de Pagamento]
-    D --> E{Múltiplas Formas?}
-    E -- Sim --> F[Alocação de Valores por Método]
-    E -- Não --> G[Passo 2: Identificação do Cliente]
-    F --> G
-    G --> H[Finalizar Venda]
-    H --> I[Criar NF + cash_flow + Baixa de Estoque]
-    I --> J[Gerar Cupom Imutável]
-```
+### Estrutura de Tabelas (Supabase)
+- `parts`: Catálogo de produtos e níveis de estoque.
+- `cash_flow`: A fonte da verdade financeira (entradas e saídas).
+- `notas`: Histórico de recibos gerados em JSONB.
+- `comandas`: Registro de ordens de serviço/vendas.
+- `stores`: Suporte nativo para multi-loja.
+- `audit_logs`: Registro de segurança e ações críticas.
+
+### Stack
+- **Frontend:** React + Vite
+- **Estilizacão:** Tailwind CSS v4 (Mobile First)
+- **Backend:** Supabase (PostgreSQL)
+- **Biblioteca de Imagem:** html-to-image
+- **Iconografia:** Lucide React
+
+---
+
+## ⚙️ Configuração Local
+
+1. Clone o repositório.
+2. Instale as dependências: `npm install`
+3. Configure o arquivo `.env` com suas credenciais do Supabase:
+   ```env
+   VITE_SUPABASE_URL=seu_url
+   VITE_SUPABASE_ANON_KEY=sua_key
+   ```
+4. Inicie o servidor de desenvolvimento: `npm run dev`
+
+---
+
+## 📈 Roadmap de Evolução
+- [ ] Integração com Leitor de Código de Barras.
+- [ ] Módulo de Ordens de Serviço (Oficina).
+- [ ] Relatórios de Lucratividade Bruta vs Líquida.
+- [ ] Backup Automático em Cloud.
+
+---
+© 2026 StokOS ERP - Soluções para Moto Peças.
