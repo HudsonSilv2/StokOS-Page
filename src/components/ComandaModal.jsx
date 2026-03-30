@@ -13,6 +13,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
     const [isFinalizing, setIsFinalizing] = useState(false);
     const [successData, setSuccessData] = useState(null); // When order is complete
     const [paymentMethods, setPaymentMethods] = useState(['PIX']);
+    const [paymentAmounts, setPaymentAmounts] = useState({});
     const [discount, setDiscount] = useState('');
     const [increment, setIncrement] = useState('');
     const [customers, setCustomers] = useState([]);
@@ -24,11 +25,29 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
 
     const togglePaymentMethod = (method) => {
         setPaymentMethods(prev => {
+            let next;
             if (prev.includes(method)) {
-                return prev.filter(m => m !== method);
+                next = prev.filter(m => m !== method);
+            } else {
+                next = [...prev, method];
             }
-            return [...prev, method];
+            // Reset amounts when methods change
+            if (next.length <= 1) {
+                setPaymentAmounts({});
+            } else {
+                // Keep existing amounts for methods still selected, remove others
+                setPaymentAmounts(a => {
+                    const cleaned = {};
+                    next.forEach(m => { if (a[m] !== undefined) cleaned[m] = a[m]; });
+                    return cleaned;
+                });
+            }
+            return next;
         });
+    };
+
+    const handlePaymentAmountChange = (method, value) => {
+        setPaymentAmounts(prev => ({ ...prev, [method]: value }));
     };
 
     useEffect(() => {
@@ -200,6 +219,35 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                 customer_id: customerId
             }]);
             if (notaErr) throw new Error(notaErr.message);
+
+            // 4.1 Save to Cash Flow for each payment method
+            if (paymentMethods.length === 1) {
+                // Single method: full amount
+                const method = paymentMethods[0].toUpperCase();
+                if (!['FIADO', 'PENDENTE'].includes(method)) {
+                    await supabase.from('cash_flow').insert([{
+                        store_id: store.id,
+                        type: 'entrada',
+                        amount: totalValue,
+                        description: `[${method}] Venda #${comandaData.id.split('-')[0].toUpperCase()} (${finalCustomerName})`
+                    }]);
+                }
+            } else {
+                // Multiple methods: use user-specified amounts
+                for (const method of paymentMethods) {
+                    const methodUpper = method.toUpperCase();
+                    if (['FIADO', 'PENDENTE'].includes(methodUpper)) continue;
+                    const amt = parseFloat(paymentAmounts[method]) || 0;
+                    if (amt > 0) {
+                        await supabase.from('cash_flow').insert([{
+                            store_id: store.id,
+                            type: 'entrada',
+                            amount: amt,
+                            description: `[${methodUpper}] Venda #${comandaData.id.split('-')[0].toUpperCase()} (${finalCustomerName})`
+                        }]);
+                    }
+                }
+            }
 
             // 5. Audit Log
             auditLogger(AUDIT_ACTIONS.SALE_COMPLETED, {
@@ -389,7 +437,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                                     <Download className="w-4 h-4" />
                                     {isDownloading ? 'Gerando...' : 'Baixar Recibo (Foto)'}
                                 </button>
-                                <button onClick={printPhysicalReceipt} className="w-full px-6 py-3 bg-white border border-gray-200 shadow-sm text-gray-800 font-bold rounded-xl flex items-center justify-center gap-2 hover:border-blue-300 hover:text-blue-600 transition-all active:scale-95">
+                                <button onClick={() => window.print()} className="w-full px-6 py-3 bg-white border border-gray-200 shadow-sm text-gray-800 font-bold rounded-xl flex items-center justify-center gap-2 hover:border-blue-300 hover:text-blue-600 transition-all active:scale-95">
                                     <Printer className="w-4 h-4" />
                                     Imprimir Cupom
                                 </button>
@@ -684,6 +732,51 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                                                 })}
                                             </div>
                                         </div>
+
+                                        {/* Payment Amount Allocation (when 2+ methods) */}
+                                        {paymentMethods.length >= 2 && (() => {
+                                            const finalTotal = Math.max(0, currentTotal - (parseFloat(discount) || 0) + (parseFloat(increment) || 0));
+                                            const allocatedSum = paymentMethods.reduce((sum, m) => sum + (parseFloat(paymentAmounts[m]) || 0), 0);
+                                            const isBalanced = Math.abs(allocatedSum - finalTotal) < 0.01;
+
+                                            return (
+                                                <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-5 space-y-4">
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="w-6 h-6 bg-amber-400 rounded-full flex items-center justify-center text-white text-xs font-black">$</div>
+                                                        <div>
+                                                            <span className="text-[10px] font-black text-amber-600 uppercase tracking-widest">Dividir Pagamento</span>
+                                                            <p className="text-[10px] text-amber-500 font-bold">Informe o valor pago em cada forma</p>
+                                                        </div>
+                                                    </div>
+                                                    <div className="space-y-3">
+                                                        {paymentMethods.map((method) => (
+                                                            <div key={method} className="flex items-center gap-3">
+                                                                <span className="text-xs font-black text-gray-700 w-20 truncate">{method}</span>
+                                                                <div className="relative flex-1">
+                                                                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs font-bold">R$</span>
+                                                                    <input
+                                                                        type="number"
+                                                                        min="0"
+                                                                        step="0.01"
+                                                                        value={paymentAmounts[method] || ''}
+                                                                        onChange={(e) => handlePaymentAmountChange(method, e.target.value)}
+                                                                        placeholder="0,00"
+                                                                        className="w-full bg-white border border-amber-200 rounded-xl pl-9 pr-4 py-2.5 text-sm font-black text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-400/30 focus:border-amber-400 transition-all font-mono"
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                    <div className={`flex justify-between items-center pt-3 border-t border-amber-200 text-xs font-black ${isBalanced ? 'text-emerald-600' : 'text-rose-500'}`}>
+                                                        <span>Alocado: {allocatedSum.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                                        <span>Total: {finalTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                                    </div>
+                                                    {!isBalanced && allocatedSum > 0 && (
+                                                        <p className="text-[10px] font-bold text-rose-500">⚠ A soma dos valores deve ser igual ao total da venda</p>
+                                                    )}
+                                                </div>
+                                            );
+                                        })()}
                                     </div>
 
                                     {/* Financial Adjustments & Summary */}
@@ -747,7 +840,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                                             </button>
                                             <button
                                                 onClick={handleCheckout}
-                                                disabled={isFinalizing || paymentMethods.length === 0}
+                                                disabled={isFinalizing || paymentMethods.length === 0 || (paymentMethods.length >= 2 && Math.abs(paymentMethods.reduce((s, m) => s + (parseFloat(paymentAmounts[m]) || 0), 0) - Math.max(0, currentTotal - (parseFloat(discount) || 0) + (parseFloat(increment) || 0))) > 0.01)}
                                                 className="flex-[2] py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs uppercase tracking-widest shadow-lg shadow-emerald-500/20 transition-all active:scale-95 disabled:opacity-50"
                                             >
                                                 {isFinalizing ? 'Finalizando...' : 'Concluir Venda'}

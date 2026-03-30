@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { useSettings } from '../context/SettingsContext';
 import { supabase } from '../supabaseClient';
 import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
-import { ChevronLeft, Settings as SettingsIcon, Package, User, ShieldAlert, FileOutput, Plus, Trash2, AlertTriangle, ShoppingBag, Printer } from 'lucide-react';
+import { ChevronLeft, Settings as SettingsIcon, Package, User, ShieldAlert, FileOutput, Plus, Trash2, AlertTriangle, ShoppingBag, Download, X, Loader2, Printer } from 'lucide-react';
+import { formatBRL, downloadCSV, buildReceiptHTML } from '../utils';
+import { toPng } from 'html-to-image';
 
 const Settings = () => {
     const { store } = useStore();
@@ -31,6 +33,9 @@ const Settings = () => {
     const [auditLogs, setAuditLogs] = useState([]);
     const [loadingNotas, setLoadingNotas] = useState(false);
     const [loadingAudit, setLoadingAudit] = useState(false);
+    const [previewNota, setPreviewNota] = useState(null);
+    const [isDownloadingReceipt, setIsDownloadingReceipt] = useState(false);
+    const receiptRef = useRef(null);
 
     React.useEffect(() => {
         if (!store) return;
@@ -60,77 +65,32 @@ const Settings = () => {
         loadAudit();
     }, [store]);
 
-    const reprintNota = (nota) => {
-        const content = typeof nota.conteudo_recibo === 'string' ? JSON.parse(nota.conteudo_recibo) : nota.conteudo_recibo;
+    const openReceiptPreview = (nota) => {
+        setPreviewNota(nota);
+    };
 
-        const printWindow = window.open('', '_blank');
-        const formattedDate = new Date(content.data || nota.created_at).toLocaleString('pt-BR');
-        const total = parseFloat(content.total || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const handleDownloadReceipt = async () => {
+        if (!receiptRef.current) return;
+        setIsDownloadingReceipt(true);
+        try {
+            const dataUrl = await toPng(receiptRef.current, { backgroundColor: '#fff', pixelRatio: 2 });
+            const link = document.createElement('a');
+            const id = (previewNota.comanda_id || 'nota').split('-')[0].toUpperCase();
+            link.download = `cupom-reimpressao-${id}.png`;
+            link.href = dataUrl;
+            link.click();
+        } catch (err) {
+            console.error('Erro ao gerar imagem:', err);
+            alert('Erro ao baixar o cupom.');
+        } finally {
+            setIsDownloadingReceipt(false);
+        }
+    };
 
-        let itemsHtml = content.items.map(item => `
-            <tr>
-                <td style="padding: 4px 0; text-align: left; font-size: 12px; border-bottom: 1px dashed #ccc;">${item.nome}</td>
-                <td style="padding: 4px 0; text-align: center; font-size: 12px; border-bottom: 1px dashed #ccc;">${item.qtd}</td>
-                <td style="padding: 4px 0; text-align: right; font-size: 12px; border-bottom: 1px dashed #ccc;">R$ ${item.total.toFixed(2)}</td>
-            </tr>
-        `).join('');
-
-        const html = `
-            <html>
-            <head>
-                <title>Cópia Cupom - StokOS</title>
-                <style>
-                    body { font-family: 'Courier New', Courier, monospace; width: 300px; margin: 0 auto; color: #000; }
-                    .header { text-align: center; margin-bottom: 15px; border-bottom: 1px dashed #000; padding-bottom: 10px; }
-                    .header h2 { margin: 0; font-size: 18px; }
-                    .header p { margin: 2px 0; font-size: 12px; }
-                    table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
-                    th { font-size: 12px; border-bottom: 1px dashed #000; padding-bottom: 4px; text-align: left; }
-                    .total-box { border-top: 1px dashed #000; padding-top: 10px; text-align: right; font-weight: bold; font-size: 16px; }
-                    .footer { text-align: center; margin-top: 20px; font-size: 10px; color: #555; }
-                </style>
-            </head>
-            <body>
-                <div class="header">
-                    <h2>${store?.name || 'STOKOS ERP'}</h2>
-                    <p>Comprovante Não Fiscal (VIA SECUNDÁRIA)</p>
-                    <p>Data: ${formattedDate}</p>
-                    <p>Doc: ${(nota.comanda_id || '').split('-')[0].toUpperCase()}</p>
-                    <p>Pgto: ${content.pagamento || 'N/A'}</p>
-                </div>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Item</th>
-                            <th style="text-align: center;">Qtd</th>
-                            <th style="text-align: right;">Total</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${itemsHtml}
-                    </tbody>
-                </table>
-                <div class="total-box">
-                    ${content.desconto > 0 || content.acrescimo > 0 ? `
-                        <div style="font-size: 12px; font-weight: normal; margin-bottom: 2px;">Subtotal: ${parseFloat(content.subtotal || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>
-                        ${content.desconto > 0 ? `<div style="font-size: 12px; font-weight: normal; margin-bottom: 2px; color: #555;">Desconto: - ${parseFloat(content.desconto || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>` : ''}
-                        ${content.acrescimo > 0 ? `<div style="font-size: 12px; font-weight: normal; margin-bottom: 4px; color: #555;">Acréscimo: + ${parseFloat(content.acrescimo || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>` : ''}
-                    ` : ''}
-                    Valor Total: ${total}
-                </div>
-                <div class="footer">
-                    Agradecemos a preferência!<br>
-                    Gerado via StokOS
-                </div>
-                <script>
-                    window.onload = function() { window.print(); window.close(); }
-                </script>
-            </body>
-            </html>
-        `;
-
-        printWindow.document.write(html);
-        printWindow.document.close();
+    const getPreviewContent = () => {
+        if (!previewNota) return null;
+        const content = typeof previewNota.conteudo_recibo === 'string' ? JSON.parse(previewNota.conteudo_recibo) : previewNota.conteudo_recibo;
+        return content;
     };
 
     const handleAddCategory = (e) => {
@@ -189,61 +149,23 @@ const Settings = () => {
                 return;
             }
 
-            const printWindow = window.open('', '_blank');
-            const dataAtual = new Date().toLocaleDateString('pt-BR');
-
-            let listHtml = exportList.map(item => {
+            // Export low stock as CSV
+            const csvHeaders = ['Produto', 'Marca', 'Modelos Compatíveis', 'Estoque Atual', 'Estoque Mínimo', 'Sugestão de Compra'];
+            const csvData = exportList.map(item => {
                 const modelosText = item.modelos_compativeis && item.modelos_compativeis.length > 0
-                    ? item.modelos_compativeis.join(', ')
-                    : 'Universal/Não especificado';
-
-                return `
-                    <div style="border-bottom: 1px solid #ddd; padding: 12px 0;">
-                        <div style="font-weight: bold; font-size: 16px; margin-bottom: 6px; color: #111;">${item.nome || 'Produto sem nome'}</div>
-                        <div style="font-size: 13px; color: #444; margin-bottom: 8px;">
-                            <strong>Marca:</strong> ${item.marca || 'N/A'} &nbsp;|&nbsp; 
-                            <strong>Modelos (Ano/Identificação):</strong> ${modelosText}
-                        </div>
-                        <div style="display: flex; gap: 20px; font-size: 14px; margin-top: 4px; color: #000; align-items: center;">
-                            <span style="color: #dc2626; font-weight: bold; font-size: 15px;">[ &nbsp;&nbsp;&nbsp; ] Comprar</span>
-                            <span><strong>Estoque Atual:</strong> ${item.quantidade_estoque || 0}</span>
-                            <span style="color: #666;">(Mínimo Requerido: ${item.estoque_minimo || 0})</span>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-
-            const html = `
-                <html>
-                <head>
-                    <title>Relatório de Falta - StokOS</title>
-                    <style>
-                        body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; color: #111; }
-                        .header { border-bottom: 2px solid #111; padding-bottom: 15px; margin-bottom: 20px; }
-                        .header h1 { margin: 0 0 5px 0; font-size: 22px; color: #dc2626; text-transform: uppercase; }
-                        .header p { margin: 0; color: #666; font-size: 14px; font-weight: bold; }
-                        .footer { margin-top: 30px; font-size: 12px; color: #888; text-align: center; border-top: 1px dashed #ccc; padding-top: 15px; }
-                        @media print { body { padding: 0; } }
-                    </style>
-                </head>
-                <body>
-                    <div class="header">
-                        <h2>${store?.name?.toUpperCase() || 'STOKOS ERP'}</h2>
-                        <h1>Lista de Reposição - Falta de Estoque</h1>
-                        <p>Data de Emissão: ${dataAtual} | Total de Itens: ${exportList.length}</p>
-                    </div>
-                    <div>
-                        ${listHtml}
-                    </div>
-                    <div class="footer">Gerado via StokOS V3 ERP</div>
-                    <script>
-                        window.onload = function() { setTimeout(function() { window.print(); window.close(); }, 500); };
-                    </script>
-                </body>
-                </html>
-            `;
-            printWindow.document.write(html);
-            printWindow.document.close();
+                    ? item.modelos_compativeis.join(' / ')
+                    : 'Universal';
+                const suggested = (item.estoque_minimo || 0) - (item.quantidade_estoque || 0) + 1;
+                return [
+                    `"${item.nome || 'Sem nome'}"`,
+                    `"${item.marca || 'N/A'}"`,
+                    `"${modelosText}"`,
+                    item.quantidade_estoque || 0,
+                    item.estoque_minimo || 0,
+                    suggested > 0 ? suggested : 1
+                ];
+            });
+            downloadCSV(csvHeaders, csvData, `relatorio_falta_${new Date().toISOString().split('T')[0]}`);
             return;
         }
 
@@ -253,33 +175,18 @@ const Settings = () => {
         }
 
         const headers = ['ID', 'Categoria', 'Subcategoria', 'Nome do Produto', 'Marca (Fabr.)', 'Custo', 'Estoque Atual', 'Estoque Minimo', 'Estoque Maximo'];
-        const csvRows = [headers.join(',')];
-
-        exportList.forEach(row => {
-            const values = [
-                row.id,
-                `"${row.categoria || ''}"`,
-                `"${row.subcategoria || ''}"`,
-                `"${row.nome || ''}"`,
-                `"${row.marca || ''}"`,
-                row.valor || 0,
-                row.quantidade_estoque || 0,
-                row.estoque_minimo || 0,
-                row.estoque_maximo || 0
-            ];
-            csvRows.push(values.join(','));
-        });
-
-        const csvContent = '\uFEFF' + csvRows.join('\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const link = document.createElement('a');
-        const url = URL.createObjectURL(blob);
-        link.setAttribute('href', url);
-        link.setAttribute('download', `stokos_inventario_${new Date().toISOString().split('T')[0]}.csv`);
-        link.style.visibility = 'hidden';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        const csvData = exportList.map(row => [
+            row.id,
+            `"${row.categoria || ''}"`,
+            `"${row.subcategoria || ''}"`,
+            `"${row.nome || ''}"`,
+            `"${row.marca || ''}"`,
+            row.valor || 0,
+            row.quantidade_estoque || 0,
+            row.estoque_minimo || 0,
+            row.estoque_maximo || 0
+        ]);
+        downloadCSV(headers, csvData, `stokos_inventario_${new Date().toISOString().split('T')[0]}`);
     };
 
     return (
@@ -586,11 +493,11 @@ const Settings = () => {
                                                             </td>
                                                             <td className="px-6 py-4 text-center">
                                                                 <button
-                                                                    onClick={() => reprintNota(nota)}
+                                                                    onClick={() => openReceiptPreview(nota)}
                                                                     className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
-                                                                    title="Reimprimir Cupom"
+                                                                    title="Baixar Cupom como Imagem"
                                                                 >
-                                                                    <Printer className="w-4 h-4" />
+                                                                    <Download className="w-4 h-4" />
                                                                 </button>
                                                             </td>
                                                         </tr>
@@ -621,10 +528,10 @@ const Settings = () => {
                                                             <span className="text-[10px] font-bold">{new Date(nota.created_at).toLocaleDateString('pt-BR')} {new Date(nota.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
                                                         </div>
                                                         <button
-                                                            onClick={() => reprintNota(nota)}
+                                                            onClick={() => openReceiptPreview(nota)}
                                                             className="flex items-center gap-2 bg-gray-50 border border-gray-200 px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest text-gray-600 active:bg-blue-50 active:text-blue-600 transition-colors"
                                                         >
-                                                            <Printer className="w-3.5 h-3.5" /> Re-imprimir
+                                                            <Download className="w-3.5 h-3.5" /> Baixar Cupom
                                                         </button>
                                                     </div>
                                                 </div>
@@ -772,6 +679,115 @@ const Settings = () => {
                     </div>
                 )}
             </div>
+
+            {/* Receipt Preview Modal */}
+            {previewNota && (() => {
+                const content = getPreviewContent();
+                if (!content) return null;
+                const formattedDate = new Date(content.data || previewNota.created_at).toLocaleString('pt-BR');
+                const total = formatBRL(content.total || 0);
+                const docId = (previewNota.comanda_id || '').split('-')[0].toUpperCase();
+
+                return (
+                    <div className="fixed inset-0 bg-gray-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
+                        <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden animate-scale-in">
+                            {/* Modal Header */}
+                            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+                                <div>
+                                    <h3 className="text-sm font-black text-gray-900 uppercase tracking-widest">Pré-visualização</h3>
+                                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Cupom #{docId}</p>
+                                </div>
+                                <button
+                                    onClick={() => setPreviewNota(null)}
+                                    className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-xl transition-all"
+                                >
+                                    <X className="w-5 h-5" />
+                                </button>
+                            </div>
+
+                            {/* Receipt Preview (scrollable, this is what gets captured) */}
+                            <div className="flex-1 overflow-y-auto p-6 bg-gray-50/30">
+                                <div
+                                    ref={receiptRef}
+                                    id="reprint-receipt"
+                                    className="bg-white mx-auto shadow-lg rounded-xl"
+                                    style={{ fontFamily: "'Courier New', Courier, monospace", width: '360px', padding: '24px', color: '#000' }}
+                                >
+                                    <div style={{ textAlign: 'center', marginBottom: '15px', borderBottom: '1px dashed #000', paddingBottom: '10px' }}>
+                                        <h2 style={{ margin: 0, fontSize: '18px' }}>{store?.name || 'STOKOS ERP'}</h2>
+                                        <p style={{ margin: '2px 0', fontSize: '12px' }}>Comprovante Não Fiscal</p>
+                                        <p style={{ margin: '2px 0', fontSize: '12px' }}>(VIA SECUNDÁRIA)</p>
+                                        <p style={{ margin: '2px 0', fontSize: '12px' }}>Data: {formattedDate}</p>
+                                        <p style={{ margin: '2px 0', fontSize: '12px' }}>Doc: {docId}</p>
+                                        {content.cliente && <p style={{ margin: '2px 0', fontSize: '12px' }}>Cliente: {content.cliente}</p>}
+                                        <p style={{ margin: '2px 0', fontSize: '12px' }}>Pgto: {content.pagamento || 'N/A'}</p>
+                                    </div>
+
+                                    <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '15px' }}>
+                                        <thead>
+                                            <tr>
+                                                <th style={{ fontSize: '12px', borderBottom: '1px dashed #000', paddingBottom: '4px', textAlign: 'left' }}>Item</th>
+                                                <th style={{ fontSize: '12px', borderBottom: '1px dashed #000', paddingBottom: '4px', textAlign: 'center' }}>Qtd</th>
+                                                <th style={{ fontSize: '12px', borderBottom: '1px dashed #000', paddingBottom: '4px', textAlign: 'right' }}>Total</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {content.items.map((item, idx) => (
+                                                <tr key={idx}>
+                                                    <td style={{ padding: '4px 0', textAlign: 'left', fontSize: '12px', borderBottom: '1px dashed #ccc' }}>{item.nome}</td>
+                                                    <td style={{ padding: '4px 0', textAlign: 'center', fontSize: '12px', borderBottom: '1px dashed #ccc' }}>{item.qtd}</td>
+                                                    <td style={{ padding: '4px 0', textAlign: 'right', fontSize: '12px', borderBottom: '1px dashed #ccc' }}>R$ {item.total.toFixed(2)}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+
+                                    <div style={{ borderTop: '1px dashed #000', paddingTop: '10px', textAlign: 'right', fontWeight: 'bold', fontSize: '16px' }}>
+                                        {(content.desconto > 0 || content.acrescimo > 0) && (
+                                            <>
+                                                <div style={{ fontSize: '12px', fontWeight: 'normal', marginBottom: '2px' }}>Subtotal: {formatBRL(content.subtotal || 0)}</div>
+                                                {content.desconto > 0 && <div style={{ fontSize: '12px', fontWeight: 'normal', marginBottom: '2px', color: '#555' }}>Desconto: - {formatBRL(content.desconto)}</div>}
+                                                {content.acrescimo > 0 && <div style={{ fontSize: '12px', fontWeight: 'normal', marginBottom: '4px', color: '#555' }}>Acréscimo: + {formatBRL(content.acrescimo)}</div>}
+                                            </>
+                                        )}
+                                        Valor Total: {total}
+                                    </div>
+
+                                    <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '10px', color: '#555' }}>
+                                        Agradecemos a preferência!<br />
+                                        Gerado via StokOS
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Modal Footer */}
+                            <div className="px-6 py-4 border-t border-gray-100 bg-gray-50/50 flex gap-3">
+                                <button
+                                    onClick={() => setPreviewNota(null)}
+                                    className="py-3 px-4 bg-white border border-gray-200 rounded-xl font-black text-xs uppercase tracking-widest text-gray-600 hover:bg-gray-50 transition-colors active:scale-95"
+                                >
+                                    Fechar
+                                </button>
+                                <button
+                                    onClick={() => window.print()}
+                                    className="flex-1 py-3 bg-white border border-gray-200 rounded-xl font-black text-xs uppercase tracking-widest text-gray-600 flex items-center justify-center gap-2 hover:border-blue-300 hover:text-blue-600 transition-all active:scale-95"
+                                >
+                                    <Printer className="w-4 h-4" />
+                                    Imprimir
+                                </button>
+                                <button
+                                    onClick={handleDownloadReceipt}
+                                    disabled={isDownloadingReceipt}
+                                    className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 active:scale-95 transition-all disabled:opacity-50"
+                                >
+                                    {isDownloadingReceipt ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                                    {isDownloadingReceipt ? 'Gerando...' : 'Baixar'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            })()}
         </div>
     );
 };

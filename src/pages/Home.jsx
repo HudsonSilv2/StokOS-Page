@@ -70,44 +70,29 @@ const Home = () => {
                         setTempCash('0.00');
                     }
 
-                    // 2. Fetch Daily Transactions (from notas - sales)
-                    const { data: notasData } = await supabase.from('notas')
-                        .select('conteudo_recibo')
-                        .eq('store_id', store.id)
-                        .gte('created_at', todayMidnight.toISOString());
-
-                    if (notasData) {
-                        notasData.forEach(nota => {
-                            const c = typeof nota.conteudo_recibo === 'string' ? JSON.parse(nota.conteudo_recibo) : nota.conteudo_recibo;
-                            const pgtos = (c.pagamento || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
-                            const value = parseFloat(c.total || 0);
-
-                            const activePgtos = pgtos.filter(p => !['FIADO', 'PENDENTE'].includes(p));
-                            if (activePgtos.length > 0 || pgtos.length === 0) {
-                                if (activePgtos.length === 0) activePgtos.push('DINHEIRO');
-                                const splitVal = value / activePgtos.length;
-                                cxTotal += value;
-
-                                activePgtos.forEach(p => {
-                                    if (p.includes('DINHEIRO')) cxDinheiro += splitVal;
-                                    else if (p.includes('PIX')) cxPix += splitVal;
-                                    else if (p.includes('CRÉDITO') || p.includes('DÉBITO') || p.includes('CARTÃO')) cxCartao += splitVal;
-                                    else cxDinheiro += splitVal;
-                                });
-                            }
-                        });
-                    }
-
-                    // 3. Fetch Cash Flow (Saídas/Entradas)
+                    // 2. Fetch Cash Flow — single source of truth for all payment entries
                     const { data: cashFlowData } = await supabase.from('cash_flow')
-                        .select('amount, type')
+                        .select('amount, type, description')
                         .eq('store_id', store.id)
                         .gte('created_at', todayMidnight.toISOString());
 
                     if (cashFlowData) {
                         cashFlowData.forEach(cf => {
-                            if (cf.type === 'saida') cxSaidas += parseFloat(cf.amount);
-                            else if (cf.type === 'entrada') cxDinheiro += parseFloat(cf.amount);
+                            const amt = parseFloat(cf.amount) || 0;
+                            if (cf.type === 'saida') {
+                                cxSaidas += amt;
+                            } else if (cf.type === 'entrada') {
+                                const desc = (cf.description || '').toUpperCase();
+                                cxTotal += amt;
+                                if (desc.includes('[PIX]')) {
+                                    cxPix += amt;
+                                } else if (desc.includes('[CRÉDITO]') || desc.includes('[DÉBITO]') || desc.includes('[CARTÃO]') || desc.includes('[CREDITO]') || desc.includes('[DEBITO]')) {
+                                    cxCartao += amt;
+                                } else {
+                                    // [DINHEIRO] or any other / legacy entries
+                                    cxDinheiro += amt;
+                                }
+                            }
                         });
                     }
                 } catch (err) {
