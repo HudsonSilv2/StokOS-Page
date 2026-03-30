@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Package, ChevronDown, ChevronUp, Loader2, Plus, Settings, ShoppingCart, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Package, ChevronDown, ChevronUp, Loader2, Plus, Settings, ShoppingCart, AlertTriangle, FileOutput } from 'lucide-react';
 import SearchBar from '../components/SearchBar';
 import PartCard from '../components/PartCard';
 import PartEditorModal from '../components/PartEditorModal';
 import ComandaModal from '../components/ComandaModal';
 import { supabase } from '../supabaseClient';
 import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
+import { downloadCSV } from '../utils';
 
 import { useStore } from '../context/StoreContext';
 
@@ -146,6 +147,23 @@ const PartsCatalog = () => {
         }
     };
 
+    const handleExport = () => {
+        if (items.length === 0) return;
+
+        const headers = ['ID', 'Categoria', 'Subcategoria', 'Nome', 'Marca', 'Preço de Venda', 'Estoque Atual', 'Estoque Mínimo'];
+        const csvData = items.map(row => [
+            row.id,
+            `"${row.categoria || ''}"`,
+            `"${row.subcategoria || ''}"`,
+            `"${row.nome || ''}"`,
+            `"${row.marca || ''}"`,
+            row.preco_venda || 0,
+            row.quantidade_estoque || 0,
+            row.estoque_minimo || 0
+        ]);
+        downloadCSV(headers, csvData, `inventario_${selectedModel.replace(/\s+/g, '_').toLowerCase()}_${new Date().toISOString().split('T')[0]}`);
+    };
+
     const groupedItems = useMemo(() => {
         return items.reduce((acc, item) => {
             if (!acc[item.categoria]) {
@@ -188,10 +206,18 @@ const PartsCatalog = () => {
                             <p className="text-gray-500 mt-1 text-sm font-medium">Gestão administrativa de peças e custos de fornecedores.</p>
                         </div>
 
-                        <div className="flex items-center gap-4 w-full md:w-auto">
+                        <div className="flex items-center gap-3 w-full md:w-auto">
                             <div className="flex-1 md:w-80">
                                 <SearchBar onSearch={handleSearch} />
                             </div>
+                            <button
+                                onClick={handleExport}
+                                className="bg-white border border-gray-200 text-gray-600 p-2 md:px-4 md:py-2.5 rounded-lg flex items-center justify-center gap-2 font-semibold text-sm transition-all shadow-sm hover:border-blue-200 hover:text-blue-600"
+                                title="Exportar CSV"
+                            >
+                                <FileOutput className="w-4 h-4" />
+                                <span className="hidden md:inline">Exportar</span>
+                            </button>
                             <button
                                 onClick={openNewPartModal}
                                 className="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white p-2 md:px-4 md:py-2.5 rounded-lg flex items-center justify-center gap-2 font-semibold text-sm transition-all shadow-sm"
