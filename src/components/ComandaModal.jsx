@@ -201,6 +201,20 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
             }]);
             if (notaErr) throw new Error(notaErr.message);
 
+            // 4.1 Save to Cash Flow if payment method is "Dinheiro"
+            if (pgtosStr.toUpperCase().includes('DINHEIRO')) {
+                // If there are multiple methods, we split the value equally for simplicity/consistency with dashboard
+                const methods = pgtosStr.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+                const cashValue = totalValue / methods.length;
+
+                await supabase.from('cash_flow').insert([{
+                    store_id: store.id,
+                    type: 'entrada',
+                    amount: cashValue,
+                    description: `Venda Comanda #${comandaData.id.split('-')[0].toUpperCase()} (${finalCustomerName})`
+                }]);
+            }
+
             // 5. Audit Log
             auditLogger(AUDIT_ACTIONS.SALE_COMPLETED, {
                 comandaId: comandaData.id,
@@ -389,7 +403,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                                     <Download className="w-4 h-4" />
                                     {isDownloading ? 'Gerando...' : 'Baixar Recibo (Foto)'}
                                 </button>
-                                <button onClick={printPhysicalReceipt} className="w-full px-6 py-3 bg-white border border-gray-200 shadow-sm text-gray-800 font-bold rounded-xl flex items-center justify-center gap-2 hover:border-blue-300 hover:text-blue-600 transition-all active:scale-95">
+                                <button onClick={downloadReceipt} className="w-full px-6 py-3 bg-white border border-gray-200 shadow-sm text-gray-800 font-bold rounded-xl flex items-center justify-center gap-2 hover:border-blue-300 hover:text-blue-600 transition-all active:scale-95">
                                     <Printer className="w-4 h-4" />
                                     Imprimir Cupom
                                 </button>
