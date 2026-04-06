@@ -75,7 +75,7 @@ export const downloadReceiptAsImage = async (innerHTML, filename) => {
         link.click();
     } catch (err) {
         console.error('Erro ao gerar imagem:', err);
-        alert('Erro ao gerar imagem do cupom.');
+        throw new Error('Erro ao gerar imagem do cupom.');
     } finally {
         document.body.removeChild(container);
     }
@@ -138,6 +138,7 @@ export const buildReceiptHTML = ({ storeName, subtitle, date, docId, paymentMeth
         </div>
         <div style="text-align:center;margin-top:20px;font-size:10px;color:#555;">
             Agradecemos a preferência!<br>
+            <strong style="display:block;margin:5px 0;color:#000;font-size:11px;">CONFERIR PRODUTO NA HORA DA COMPRA</strong>
             Gerado via StokOS
         </div>
     `;

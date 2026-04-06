@@ -7,6 +7,7 @@ import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
 import { ChevronLeft, Settings as SettingsIcon, Package, User, ShieldAlert, FileOutput, Plus, Trash2, AlertTriangle, ShoppingBag, Download, X, Loader2, Printer, Calendar, TrendingUp, Crown, BarChart3 } from 'lucide-react';
 import { formatBRL, downloadCSV, buildReceiptHTML } from '../utils';
 import { toPng } from 'html-to-image';
+import { useModal } from '../context/ModalContext';
 
 const Settings = () => {
     const { store } = useStore();
@@ -19,6 +20,7 @@ const Settings = () => {
     } = useSettings();
 
     const navigate = useNavigate();
+    const { showAlert } = useModal();
 
     const [newCategory, setNewCategory] = useState('');
     const [selectedCategory, setSelectedCategory] = useState(categories[0]?.name || '');
@@ -114,7 +116,7 @@ const Settings = () => {
             link.click();
         } catch (err) {
             console.error('Erro ao gerar imagem:', err);
-            alert('Erro ao baixar o cupom.');
+            showAlert('Erro ao baixar o cupom.', 'error');
         } finally {
             setIsDownloadingReceipt(false);
         }
@@ -169,7 +171,7 @@ const Settings = () => {
             .order('categoria', { ascending: true });
 
         if (error) {
-            alert("Erro ao buscar dados: " + error.message);
+            showAlert("Erro ao buscar dados: " + error.message, 'error');
             return;
         }
 
@@ -178,7 +180,7 @@ const Settings = () => {
         if (type === 'low_stock') {
             exportList = exportList.filter(item => item.quantidade_estoque <= (item.estoque_minimo || 2));
             if (exportList.length === 0) {
-                alert("Tudo certo! Não há peças com estoque crítico.");
+                showAlert("Tudo certo! Não há peças com estoque crítico.", 'success');
                 return;
             }
 
@@ -203,7 +205,7 @@ const Settings = () => {
         }
 
         if (exportList.length === 0) {
-            alert("Nenhum dado encontrado para exportar.");
+            showAlert("Nenhum dado encontrado para exportar.", 'info');
             return;
         }
 
@@ -460,11 +462,13 @@ const Settings = () => {
                                         </div>
                                     </div>
 
+
+
                                     <div className="bg-slate-50 rounded-2xl p-5 border border-slate-100">
-                                        <h3 className="text-xs font-black text-gray-500 uppercase tracking-widest mb-4">Relatórios e Exportação</h3>
+                                        <h3 className="text-xs font-black text-gray-500 uppercase tracking-widest mb-4 italic">Relatórios e Exportação</h3>
                                         <div className="flex flex-col gap-3">
-                                            <button onClick={() => navigate('/shopping-list')} className="bg-white hover:bg-[#FF3F00]/5 text-[#FF3F00] font-bold py-3 px-6 rounded-xl flex items-center gap-3 border border-gray-200 hover:border-[#FF3F00]/20 transition-all shadow-sm text-sm">
-                                                <Package className="w-4 h-4" /> Ver Lista de Reposição
+                                            <button onClick={() => navigate('/shopping-list')} className="bg-blue-600 hover:bg-blue-700 text-white font-black py-4 px-6 rounded-xl flex items-center justify-center gap-3 shadow-lg shadow-blue-600/20 transition-all active:scale-95 uppercase text-[10px] tracking-widest mb-2">
+                                                <ShoppingBag className="w-5 h-5" /> Ver Lista de Reposição
                                             </button>
                                             <button onClick={() => exportData('low_stock')} className="bg-white hover:bg-rose-50 text-rose-600 font-bold py-3 px-6 rounded-xl flex items-center gap-3 border border-gray-200 hover:border-rose-200 transition-all shadow-sm text-sm">
                                                 <AlertTriangle className="w-4 h-4" /> Exportar Relatório de Falta
@@ -994,6 +998,7 @@ const Settings = () => {
 
                                     <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '10px', color: '#555' }}>
                                         Agradecemos a preferência!<br />
+                                        <b style={{ display: 'block', margin: '5px 0', color: '#000', fontSize: '11px' }}>CONFERIR PRODUTO NA HORA DA COMPRA</b>
                                         Gerado via StokOS
                                     </div>
                                 </div>

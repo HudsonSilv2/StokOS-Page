@@ -11,8 +11,10 @@ import { useSettings } from '../context/SettingsContext';
 import { ArrowDownRight } from 'lucide-react';
 
 import { useStore } from '../context/StoreContext';
+import { useModal } from '../context/ModalContext';
 
 const Home = () => {
+    const { showAlert } = useModal();
     const { user, profile, store, isLoading, login, logout } = useStore();
 
     const [username, setUsername] = useState('');
@@ -31,6 +33,7 @@ const Home = () => {
         totalItems: 0,
         totalValue: 0,
         lowStock: 0,
+        warningStock: 0,
         partsData: [],
         caixa: { dinheiro: 0, pix: 0, cartao: 0, total: 0, inicial: 0, saidas: 0 }
     });
@@ -105,21 +108,28 @@ const Home = () => {
                 let totalItemsCount = 0;
                 let totalInventoryValue = 0;
                 let lowStockCount = 0;
+                let warningStockCount = 0;
 
                 if (data && !error) {
                     totalItemsCount = data.length;
                     data.forEach(item => {
                         const val = parseFloat(item.valor) || 0;
                         const qty = parseFloat(item.quantidade_estoque) || 0;
-                        const min = parseFloat(item.estoque_minimo) || 0;
+                        const min = parseFloat(item.estoque_minimo || 1);
                         totalInventoryValue += (val * qty);
-                        if (qty <= min && min > 0) lowStockCount++;
+
+                        if (qty === 0) {
+                            lowStockCount++;
+                        } else if (qty < min) {
+                            warningStockCount++;
+                        }
                     });
 
                     setStats({
                         totalItems: totalItemsCount,
                         totalValue: totalInventoryValue,
                         lowStock: lowStockCount,
+                        warningStock: warningStockCount,
                         partsData: data,
                         caixa: {
                             dinheiro: cxDinheiro,
@@ -156,7 +166,7 @@ const Home = () => {
             setIsEditingCash(false);
             auditLogger(AUDIT_ACTIONS.CASH_ADJUSTED, { note: `Caixa Inicial ajustado para R$ ${val}` }, user.id, store.id);
         } else {
-            alert('Erro ao salvar caixa inicial: ' + error.message);
+            showAlert('Erro Financeiro', 'Erro ao salvar caixa inicial: ' + error.message, 'error');
         }
     };
 
@@ -533,16 +543,27 @@ const Home = () => {
                         onClick={() => setIsCriticalModalOpen(true)}
                         className="relative bg-white border border-gray-200 rounded-[1.5rem] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.03)] flex items-center gap-5 overflow-hidden group hover:border-red-300 hover:shadow-md transition-all cursor-pointer"
                     >
-                        {stats.lowStock > 0 && <div className="absolute top-0 left-0 w-1.5 h-full bg-red-400"></div>}
+                        {(stats.lowStock > 0 || stats.warningStock > 0) && (
+                            <div className={`absolute top-0 left-0 w-1.5 h-full ${stats.lowStock > 0 ? 'bg-red-500' : 'bg-amber-400'}`}></div>
+                        )}
 
-                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center border transition-colors ${stats.lowStock > 0 ? 'bg-red-50 border-red-100 text-red-600 group-hover:bg-red-100' : 'bg-slate-50  border-gray-100 text-gray-400'}`}>
+                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center border transition-colors ${stats.lowStock > 0 ? 'bg-red-50 border-red-100 text-red-600 group-hover:bg-red-100' : (stats.warningStock > 0 ? 'bg-amber-50 border-amber-100 text-amber-600' : 'bg-slate-50 border-gray-100 text-gray-400')}`}>
                             <PackageX className="w-6 h-6" />
                         </div>
-                        <div>
-                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Estoque Crítico</p>
-                            <h3 className="text-3xl font-black text-gray-900 tracking-tight">
-                                {stats.lowStock} <span className="text-sm text-gray-400 font-bold tracking-normal">alertas</span>
-                            </h3>
+                        <div className="flex-1">
+                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Análise de Reposição</p>
+                            <div className="flex items-baseline gap-2">
+                                <h3 className="text-3xl font-black text-gray-900 tracking-tight">
+                                    {stats.lowStock}
+                                </h3>
+                                <span className="text-[10px] font-black text-red-600 uppercase tracking-tighter bg-red-50 px-2 py-0.5 rounded-full">Esgotados</span>
+                            </div>
+                            {stats.warningStock > 0 && (
+                                <p className="text-[10px] font-bold text-amber-600 mt-1 flex items-center gap-1">
+                                    <AlertTriangle className="w-3 h-3" />
+                                    {stats.warningStock} itens em alerta (abaixo do mín.)
+                                </p>
+                            )}
                         </div>
                     </div>
 

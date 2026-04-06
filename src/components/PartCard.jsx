@@ -42,17 +42,17 @@ const PartCard = ({ item, onEdit, onDelete }) => {
                         {item.quantidade_estoque === 0 ? (
                             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-rose-700 bg-rose-50 border border-rose-100 px-3 py-1.5 rounded-lg">
                                 <AlertCircle className="w-3.5 h-3.5" />
-                                Sem Estoque
+                                ESGOTADO
                             </span>
-                        ) : item.quantidade_estoque <= 5 ? (
+                        ) : item.quantidade_estoque < (item.estoque_minimo || 1) ? (
                             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-amber-700 bg-amber-50 border border-amber-100 px-3 py-1.5 rounded-lg">
                                 <AlertCircle className="w-3.5 h-3.5" />
-                                Baixo
+                                REPOSIÇÃO
                             </span>
                         ) : (
                             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-emerald-700 bg-emerald-50 border border-emerald-100 px-3 py-1.5 rounded-lg">
                                 <CheckCircle2 className="w-3.5 h-3.5" />
-                                Normal
+                                SAUDÁVEL
                             </span>
                         )}
                     </div>

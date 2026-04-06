@@ -35,7 +35,7 @@ const ModelSelectorModal = ({ isOpen, onClose, onSelect }) => {
             />
 
             {/* Modal Surface */}
-            <div className="bg-white w-full sm:w-[500px] sm:rounded-[32px] rounded-t-[32px] h-[85vh] sm:h-auto sm:max-h-[85vh] flex flex-col relative transform transition-all shadow-2xl overflow-hidden animate-slide-up">
+            <div className="bg-white w-full sm:max-w-lg sm:rounded-[32px] rounded-t-[32px] h-[85vh] sm:h-auto sm:max-h-[85vh] flex flex-col relative transform transition-all shadow-2xl overflow-hidden animate-slide-up">
 
                 {/* Header */}
                 <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white z-10">

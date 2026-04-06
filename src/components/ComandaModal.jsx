@@ -4,9 +4,11 @@ import { toPng } from 'html-to-image';
 import { supabase } from '../supabaseClient';
 import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
 import { useStore } from '../context/StoreContext';
+import { useModal } from '../context/ModalContext';
 
 const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
     const { store, user, setRefreshTrigger } = useStore();
+    const { showAlert } = useModal();
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [cart, setCart] = useState([]);
@@ -90,13 +92,13 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
             const existing = prev.find(item => item.part.id === part.id);
             if (existing) {
                 if (existing.quantidade >= part.quantidade_estoque) {
-                    alert('Estoque insuficiente!');
+                    showAlert('Estoque insuficiente!', 'warning');
                     return prev;
                 }
                 return prev.map(item => item.part.id === part.id ? { ...item, quantidade: item.quantidade + 1 } : item);
             }
             if (part.quantidade_estoque <= 0) {
-                alert('Produto sem estoque!');
+                showAlert('Produto sem estoque!', 'error');
                 return prev;
             }
             return [...prev, { part, quantidade: 1, preco_aplicado: part.valor }];
@@ -109,7 +111,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                 const newQtd = item.quantidade + delta;
                 if (newQtd <= 0) return item;
                 if (newQtd > item.part.quantidade_estoque) {
-                    alert('Não há estoque suficiente para adicionar mais.');
+                    showAlert('Não há estoque suficiente para adicionar mais.', 'warning');
                     return item;
                 }
                 return { ...item, quantidade: newQtd };
@@ -155,7 +157,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
 
             // 0. Ensure customer exists and is mandatory
             if (!selectedCustomer && !customerSearch.trim()) {
-                alert('O nome do cliente é obrigatório para finalizar a venda.');
+                showAlert('O nome do cliente é obrigatório para finalizar a venda.', 'warning');
                 setIsFinalizing(false);
                 return;
             }
@@ -287,7 +289,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
 
             auditLogger(AUDIT_ACTIONS.DELETE_PART, { note: `Comanda ${comandaData.id} Finalizada` });
         } catch (err) {
-            alert('Erro ao finalizar comanda: ' + err.message);
+            showAlert('Erro ao finalizar comanda: ' + err.message, 'error');
         } finally {
             setIsFinalizing(false);
         }
@@ -381,7 +383,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
             link.click();
         } catch (err) {
             console.error('Erro ao gerar imagem do recibo:', err);
-            alert('Erro ao baixar recibo.');
+            showAlert('Erro ao baixar recibo.', 'error');
         } finally {
             setIsDownloading(false);
         }
@@ -513,6 +515,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                                 </div>
 
                                 <div className="mt-8 pt-4 border-t border-dashed border-gray-300 text-center text-[10px] text-gray-400 uppercase">
+                                    <p className="font-black text-gray-600 mb-2">CONFERIR PRODUTO NA HORA DA COMPRA</p>
                                     <p>Agradecemos a preferência!</p>
                                     <p className="mt-1 font-black">Gerado via StokOS</p>
                                 </div>

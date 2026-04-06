@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, UserPlus, Search, Phone, Mail, History, Loader2, User, ChevronRight, X, Trash2, Pencil } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { useStore } from '../context/StoreContext';
+import { useModal } from '../context/ModalContext';
 
 const Customers = () => {
     const { store } = useStore();
     const navigate = useNavigate();
+    const { showAlert, showConfirm } = useModal();
     const [loading, setLoading] = useState(true);
     const [customers, setCustomers] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
@@ -41,8 +43,9 @@ const Customers = () => {
             .from('customers')
             .insert({ ...newCustomer, store_id: store.id });
 
-        if (error) alert('Erro ao salvar: ' + error.message);
-        else {
+        if (error) {
+            showAlert('Erro ao salvar', error.message, 'error');
+        } else {
             setIsAdding(false);
             setNewCustomer({ name: '', phone: '', email: '' });
             fetchCustomers();
@@ -63,8 +66,9 @@ const Customers = () => {
             .eq('id', editCustomer.id)
             .eq('store_id', store.id);
 
-        if (error) alert('Erro ao atualizar: ' + error.message);
-        else {
+        if (error) {
+            showAlert('Erro ao atualizar', error.message, 'error');
+        } else {
             setIsEditing(false);
             setEditCustomer(null);
             fetchCustomers();
@@ -74,20 +78,27 @@ const Customers = () => {
         }
     };
 
-    const handleDeleteCustomer = async (id) => {
-        if (!window.confirm('Tem certeza que deseja excluir este cliente? Esta ação não pode ser desfeita.')) return;
+    const handleDeleteCustomer = (id) => {
+        showConfirm(
+            'Excluir Cliente',
+            'Tem certeza que deseja excluir este cliente? Esta ação não pode ser desfeita.',
+            async () => {
+                const { error } = await supabase
+                    .from('customers')
+                    .delete()
+                    .eq('id', id)
+                    .eq('store_id', store.id);
 
-        const { error } = await supabase
-            .from('customers')
-            .delete()
-            .eq('id', id)
-            .eq('store_id', store.id);
-
-        if (error) alert('Erro ao excluir: ' + error.message);
-        else {
-            setSelectedCustomer(null);
-            fetchCustomers();
-        }
+                if (error) {
+                    showAlert('Erro ao excluir', error.message, 'error');
+                } else {
+                    setSelectedCustomer(null);
+                    fetchCustomers();
+                }
+            },
+            null,
+            { type: 'error', confirmText: 'Excluir' }
+        );
     };
 
     const fetchHistory = async (customer) => {

@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { X, ArrowDownCircle, Info, DollarSign, Wallet } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { useStore } from '../context/StoreContext';
+import { useModal } from '../context/ModalContext';
 
 const CashFlowModal = ({ isOpen, onClose, onSuccess }) => {
     const { store } = useStore();
+    const { showAlert } = useModal();
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
         description: '',
@@ -29,7 +31,7 @@ const CashFlowModal = ({ isOpen, onClose, onSuccess }) => {
             });
 
         if (error) {
-            alert('Erro ao registrar: ' + error.message);
+            showAlert('Erro ao registrar: ' + error.message, 'error');
         } else {
             setFormData({ description: '', amount: '', type: 'saida' });
             onSuccess?.();

@@ -4,10 +4,12 @@ import { ArrowLeft, ShoppingBag, Search, Copy, MessageCircle, AlertCircle, Loade
 import { supabase } from '../supabaseClient';
 import { useStore } from '../context/StoreContext';
 import { downloadCSV } from '../utils';
+import { useModal } from '../context/ModalContext';
 
 const ShoppingList = () => {
     const { store } = useStore();
     const navigate = useNavigate();
+    const { showAlert } = useModal();
     const [loading, setLoading] = useState(true);
     const [items, setItems] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
@@ -26,9 +28,9 @@ const ShoppingList = () => {
 
         if (error) console.error('Erro:', error);
         else {
-            // Filter items below or at minimum stock
+            // Filter items strictly below minimum stock
             const lowStockItems = (data || []).filter(item =>
-                parseInt(item.quantidade_estoque || 0) <= (item.estoque_minimo || 2)
+                parseInt(item.quantidade_estoque || 0) < (item.estoque_minimo || 1)
             );
             setItems(lowStockItems);
         }
@@ -37,24 +39,30 @@ const ShoppingList = () => {
 
     const copyToClipboard = () => {
         const text = items.map(it => {
-            const needed = (it.estoque_minimo || 2) - parseInt(it.quantidade_estoque || 0) + 1;
-            return `• ${it.nome} (${it.marca || 'S/M'}) - Comprar: ${needed} un (Estoque atual: ${it.quantidade_estoque})`;
+            const max = it.estoque_maximo || it.estoque_minimo || 1;
+            const current = parseInt(it.quantidade_estoque || 0);
+            const needed = Math.max(max - current, 1);
+            const status = current === 0 ? '🔴 [ESGOTADO]' : '🟡 [REPOSIÇÃO]';
+            return `${status} • ${it.nome} (${it.marca || 'S/M'}) - Comprar: ${needed} un (Estoque atual: ${it.quantidade_estoque})`;
         }).join('\n');
 
-        const header = `📦 *LISTA DE REPOSIÇÃO - ${store?.name?.toUpperCase()}*\nIdentificamos ${items.length} itens com estoque baixo:\n\n`;
+        const header = `📦 *LISTA DE REPOSIÇÃO INTELIGENTE- ${store?.name?.toUpperCase()}*\nFocando em itens esgotados e abaixo do mínimo:\n\n`;
         const footer = `\n\nGerado automaticamente via StokOS em ${new Date().toLocaleDateString()}`;
 
         navigator.clipboard.writeText(header + text + footer);
-        alert('Lista copiada para a área de transferência!');
+        showAlert('Lista copiada para a área de transferência!', 'success');
     };
 
     const shareWhatsApp = () => {
         const text = items.map(it => {
-            const needed = (it.estoque_minimo || 2) - parseInt(it.quantidade_estoque || 0) + 1;
-            return `• *${it.nome}* (${it.marca || 'S/M'}) %0A   Comprar: ${needed} un (Atual: ${it.quantidade_estoque})`;
-        }).join('%0A');
+            const max = it.estoque_maximo || it.estoque_minimo || 1;
+            const current = parseInt(it.quantidade_estoque || 0);
+            const needed = Math.max(max - current, 1);
+            const status = current === 0 ? '*🔴 [ESGOTADO]*' : '*🟡 [REPOSIÇÃO]*';
+            return `${status} %0A   • *${it.nome}* (${it.marca || 'S/M'}) %0A   Comprar: ${needed} un (Atual: ${it.quantidade_estoque})`;
+        }).join('%0A%0A');
 
-        const header = `📦 *LISTA DE REPOSIÇÃO - ${store?.name?.toUpperCase()}* %0AIdentificamos ${items.length} itens com estoque baixo: %0A%0A`;
+        const header = `📦 *LISTA DE REPOSIÇÃO INTELIGENTE - ${store?.name?.toUpperCase()}* %0AFocando em itens esgotados e abaixo do mínimo: %0A%0A`;
         const footer = `%0A%0A_Gerado via StokOS em ${new Date().toLocaleDateString()}_`;
 
         window.open(`https://wa.me/?text=${header + text + footer}`, '_blank');
@@ -63,16 +71,18 @@ const ShoppingList = () => {
     const exportToCSV = () => {
         if (items.length === 0) return;
 
-        const headers = ['Produto', 'Marca', 'Categoria', 'Mínimo', 'Estoque Atual', 'Sugestão Compra'];
+        const headers = ['Produto', 'Marca', 'Categoria', 'Mínimo', 'Máximo', 'Estoque Atual', 'Sugestão Compra'];
         const csvData = items.map(it => {
-            const min = it.estoque_minimo || 2;
+            const min = it.estoque_minimo || 1;
+            const max = it.estoque_maximo || min;
             const current = parseInt(it.quantidade_estoque || 0);
-            const suggested = min - current + 1;
+            const suggested = Math.max(max - current, 0);
             return [
                 `"${it.nome}"`,
                 `"${it.marca || 'S/M'}"`,
                 `"${it.categoria || ''}"`,
                 min,
+                max,
                 current,
                 suggested
             ];
@@ -164,9 +174,9 @@ const ShoppingList = () => {
                             <thead className="bg-[#F8FAFC] text-[10px] font-black text-gray-400 uppercase tracking-widest border-b border-gray-100">
                                 <tr>
                                     <th className="px-8 py-5">Informações do Produto</th>
-                                    <th className="px-6 py-5 text-center">Nível Mínimo</th>
+                                    <th className="px-6 py-5 text-center">Status / Mín. / Máx.</th>
                                     <th className="px-6 py-5 text-center">Estoque Atual</th>
-                                    <th className="px-8 py-5 text-right">Sugestão de Reposição</th>
+                                    <th className="px-8 py-5 text-right">Sugestão p/ Máximo</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-50">
@@ -195,19 +205,28 @@ const ShoppingList = () => {
                                     </tr>
                                 ) : (
                                     filteredItems.map(item => {
-                                        const min = item.estoque_minimo || 2;
+                                        const min = item.estoque_minimo || 1;
+                                        const max = item.estoque_maximo || min;
                                         const current = parseInt(item.quantidade_estoque || 0);
-                                        const suggested = min - current + 1;
+                                        const suggested = Math.max(max - current, 1);
+                                        const isEsgotado = current === 0;
 
                                         return (
                                             <tr key={item.id} className="hover:bg-blue-50/30 transition-colors group">
                                                 <td className="px-8 py-6">
                                                     <div className="flex items-center gap-4">
-                                                        <div className="w-10 h-10 bg-gray-50 rounded-xl flex items-center justify-center border border-gray-100 group-hover:bg-white group-hover:scale-110 transition-all">
-                                                            <Package className="w-5 h-5 text-gray-400 group-hover:text-blue-600" />
+                                                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center border transition-all ${isEsgotado ? 'bg-red-50 border-red-100 text-red-500' : 'bg-gray-50 border-gray-100 text-gray-400'} group-hover:scale-110`}>
+                                                            <Package className="w-5 h-5" />
                                                         </div>
                                                         <div>
-                                                            <p className="font-black text-gray-900 group-hover:text-blue-600 transition-colors leading-tight mb-1">{item.nome}</p>
+                                                            <div className="flex items-center gap-2 mb-1">
+                                                                <p className="font-black text-gray-900 group-hover:text-blue-600 transition-colors leading-tight">{item.nome}</p>
+                                                                {isEsgotado ? (
+                                                                    <span className="text-[8px] font-black bg-red-600 text-white px-1.5 py-0.5 rounded uppercase tracking-tighter shadow-sm shadow-red-200">Esgotado</span>
+                                                                ) : (
+                                                                    <span className="text-[8px] font-black bg-amber-400 text-white px-1.5 py-0.5 rounded uppercase tracking-tighter shadow-sm shadow-amber-200">Reposição</span>
+                                                                )}
+                                                            </div>
                                                             <div className="flex items-center gap-2">
                                                                 <span className="text-[9px] font-black uppercase text-gray-400 border border-gray-200 px-1.5 py-0.5 rounded leading-none group-hover:border-blue-200 group-hover:text-blue-400 transition-colors">{item.marca || 'S/M'}</span>
                                                                 <span className="text-[9px] font-bold text-gray-400 uppercase tracking-tighter">• {item.categoria}</span>
@@ -216,15 +235,23 @@ const ShoppingList = () => {
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-6 text-center">
-                                                    <div className="inline-flex flex-col items-center">
-                                                        <span className="text-xs font-black text-gray-400 uppercase tracking-tighter leading-none mb-1">Mínimo</span>
-                                                        <span className="text-sm font-black text-gray-700">{min}</span>
+                                                    <div className="flex flex-col items-center gap-2">
+                                                        <div className="flex gap-4">
+                                                            <div className="flex flex-col items-center">
+                                                                <span className="text-[8px] font-bold text-gray-400 uppercase tracking-tighter leading-none mb-1">Mín.</span>
+                                                                <span className="text-xs font-black text-gray-700">{min}</span>
+                                                            </div>
+                                                            <div className="flex flex-col items-center">
+                                                                <span className="text-[8px] font-bold text-gray-400 uppercase tracking-tighter leading-none mb-1 text-blue-500">Máx.</span>
+                                                                <span className="text-xs font-black text-blue-700">{max}</span>
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-6 text-center">
-                                                    <div className="inline-flex flex-col items-center px-4 py-2 bg-slate-50 rounded-xl border border-gray-100 group-hover:bg-white transition-colors">
-                                                        <span className="text-[9px] font-black text-gray-400 uppercase tracking-tighter leading-none mb-1">Stock</span>
-                                                        <span className={`text-sm font-black ${current === 0 ? 'text-rose-600' : 'text-amber-600'}`}>
+                                                    <div className={`inline-flex flex-col items-center px-4 py-2 rounded-xl border transition-colors ${isEsgotado ? 'bg-red-50 border-red-100 group-hover:bg-red-100 text-red-600' : 'bg-slate-50 border-gray-100 group-hover:bg-white text-amber-600'}`}>
+                                                        <span className="text-[9px] font-black uppercase tracking-tighter leading-none mb-1 opacity-60 italic">Atual</span>
+                                                        <span className="text-sm font-black">
                                                             {current}
                                                         </span>
                                                     </div>
@@ -232,10 +259,10 @@ const ShoppingList = () => {
                                                 <td className="px-8 py-6 text-right">
                                                     <div className="inline-flex items-center gap-3">
                                                         <div className="text-right">
-                                                            <p className="text-[9px] font-black text-blue-600 uppercase tracking-widest leading-none mb-1">Comprar</p>
-                                                            <p className="text-lg font-black text-blue-800 leading-none">+{suggested}</p>
+                                                            <p className="text-[9px] font-black text-[#FF3F00] uppercase tracking-widest leading-none mb-1">Pedir</p>
+                                                            <p className="text-lg font-black text-gray-900 leading-none">+{suggested}</p>
                                                         </div>
-                                                        <div className="w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center">
+                                                        <div className="w-8 h-8 bg-[#FF3F00]/10 text-[#FF3F00] rounded-lg flex items-center justify-center">
                                                             <RefreshCw className="w-4 h-4" />
                                                         </div>
                                                     </div>
@@ -256,7 +283,7 @@ const ShoppingList = () => {
                     <div>
                         <h4 className="font-black text-gray-900 text-sm uppercase tracking-widest mb-1">Inteligência de Estoque</h4>
                         <p className="text-xs text-gray-500 font-bold leading-relaxed">
-                            A sugestão de compra (<b>+{items.length > 0 ? 'X' : '0'}</b>) é calculada para restaurar o nível mínimo mais uma unidade estratégica. Use a exportação CSV para planilhas ou envie diretamente p/ fornecedores.
+                            A sugestão de compra é calculada automaticamente baseada no seu <b>Estoque Máximo</b> definido. Itens identificados como 🔴 ESGOTADO (quantidade zero) são priorizados no topo de compartilhamentos.
                         </p>
                     </div>
                 </div>

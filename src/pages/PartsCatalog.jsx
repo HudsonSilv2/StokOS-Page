@@ -5,11 +5,13 @@ import SearchBar from '../components/SearchBar';
 import PartCard from '../components/PartCard';
 import PartEditorModal from '../components/PartEditorModal';
 import ComandaModal from '../components/ComandaModal';
+import ModelSelectorModal from '../components/ModelSelectorModal';
 import { supabase } from '../supabaseClient';
 import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
 import { downloadCSV } from '../utils';
 
 import { useStore } from '../context/StoreContext';
+import { useModal } from '../context/ModalContext';
 
 const useQuery = () => {
     return new URLSearchParams(useLocation().search);
@@ -19,6 +21,7 @@ const PartsCatalog = () => {
     const { store, user } = useStore();
     const query = useQuery();
     const navigate = useNavigate();
+    const { showAlert, showConfirm } = useModal();
     const selectedModel = query.get('model') || 'Oficina Geral';
 
     const [searchTerm, setSearchTerm] = useState('');
@@ -28,10 +31,10 @@ const PartsCatalog = () => {
     const [collapsedCategories, setCollapsedCategories] = useState({});
 
     // CRUD states
+    const [isModelModalOpen, setIsModelModalOpen] = useState(false);
     const [isEditorOpen, setIsEditorOpen] = useState(false);
     const [editingPart, setEditingPart] = useState(null);
     const [isComandaOpen, setIsComandaOpen] = useState(false);
-    const [partToDelete, setPartToDelete] = useState(null);
 
     const fetchParts = async () => {
         if (!store) return;
@@ -47,12 +50,21 @@ const PartsCatalog = () => {
             .order('categoria', { ascending: true });
 
         if (selectedModel !== 'Oficina Geral') {
-            queryBuilder = queryBuilder.or(`modelos_compativeis.cs.{"${selectedModel}"},modelos_compativeis.is.null,modelos_compativeis.eq.{}`);
+            const isBicicleta = selectedModel.toLowerCase().trim() === 'bicicleta';
+            if (isBicicleta) {
+                // For Bicycles, we ONLY show items explicitly tagged for them.
+                // This excludes 'generic' motorcycle items (null/empty) correctly.
+                queryBuilder = queryBuilder.contains('modelos_compativeis', ['Bicicleta']);
+            } else {
+                // For Motorcycles, we show specific items OR generics (null/empty)
+                queryBuilder = queryBuilder.or(`modelos_compativeis.cs.{"${selectedModel}"},modelos_compativeis.is.null,modelos_compativeis.eq.{}`);
+            }
         }
 
-        const { data, error } = await queryBuilder;
+        let { data, error } = await queryBuilder;
         if (error) {
             console.error('Erro ao buscar peças:', error);
+            showAlert('Erro', 'Não foi possível carregar o catálogo: ' + error.message, 'error');
         } else {
             setAllData(data || []);
             setItems(data || []);
@@ -98,25 +110,27 @@ const PartsCatalog = () => {
         setIsEditorOpen(true);
     };
 
-    const handleDelete = (id) => {
-        setPartToDelete(id);
-    };
-
-    const confirmDeletePart = async () => {
-        if (!partToDelete || !store) return;
-        const { error } = await supabase.from('parts').delete().eq('id', partToDelete).eq('store_id', store.id);
-        if (error) {
-            alert('Erro ao excluir: ' + error.message);
-        } else {
-            auditLogger(AUDIT_ACTIONS.PART_DELETED, { partId: partToDelete }, user?.id, store.id);
-            fetchParts();
-        }
-        setPartToDelete(null);
+    const handleDelete = (part) => {
+        showConfirm(
+            'Excluir Produto',
+            `Tem certeza que deseja excluir "${part.nome}"? Esta ação apagará permanentemente a peça do estoque.`,
+            async () => {
+                if (!store) return;
+                const { error } = await supabase.from('parts').delete().eq('id', part.id).eq('store_id', store.id);
+                if (error) {
+                    showAlert('Erro ao excluir', error.message, 'error');
+                } else {
+                    auditLogger(AUDIT_ACTIONS.PART_DELETED, { partId: part.id, name: part.nome }, user?.id, store.id);
+                    fetchParts();
+                }
+            },
+            null,
+            { type: 'error', confirmText: 'Excluir' }
+        );
     };
 
     const handleSavePart = async (formData) => {
         if (!store) return;
-        // Remover colunas auto-geradas ou virtuais (joins) exclusivas do banco
         const { id, created_at, media_estoque, suppliers, ...payload } = formData;
 
         if (editingPart) {
@@ -126,8 +140,9 @@ const PartsCatalog = () => {
                 .eq('id', editingPart.id)
                 .eq('store_id', store.id);
 
-            if (error) alert('Erro ao atualizar: ' + error.message);
-            else {
+            if (error) {
+                showAlert('Erro ao atualizar', error.message, 'error');
+            } else {
                 auditLogger(AUDIT_ACTIONS.PART_UPDATED, { partId: editingPart.id, name: payload.nome }, user?.id, store.id);
                 setIsEditorOpen(false);
                 fetchParts();
@@ -138,8 +153,9 @@ const PartsCatalog = () => {
                 .from('parts')
                 .insert({ id: newId, ...payload, store_id: store.id });
 
-            if (error) alert('Erro ao inserir: ' + error.message);
-            else {
+            if (error) {
+                showAlert('Erro ao inserir', error.message, 'error');
+            } else {
                 auditLogger(AUDIT_ACTIONS.PART_CREATED, { partId: newId, name: payload.nome }, user?.id, store.id);
                 setIsEditorOpen(false);
                 fetchParts();
@@ -196,14 +212,14 @@ const PartsCatalog = () => {
                     </button>
 
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
-                        <div>
-                            <h1 className="text-2xl font-bold text-gray-900 capitalize tracking-tight flex items-center gap-3">
+                        <div onClick={() => setIsModelModalOpen(true)} className="cursor-pointer group">
+                            <h1 className="text-2xl font-bold text-gray-900 capitalize tracking-tight flex items-center gap-3 group-hover:text-blue-600 transition-colors">
                                 {selectedModel}
-                                <span className="text-[10px] h-fit mt-1 font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded uppercase tracking-wider">
-                                    Inventário
+                                <span className="text-[10px] h-fit mt-1 font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded uppercase tracking-wider group-hover:bg-blue-600 group-hover:text-white transition-all">
+                                    Mudar
                                 </span>
                             </h1>
-                            <p className="text-gray-500 mt-1 text-sm font-medium">Gestão administrativa de peças e custos de fornecedores.</p>
+                            <p className="text-gray-500 mt-1 text-sm font-medium">Gestão administrativa de peças e estoque.</p>
                         </div>
 
                         <div className="flex items-center gap-3 w-full md:w-auto">
@@ -295,6 +311,15 @@ const PartsCatalog = () => {
                 onSuccess={() => fetchParts()}
             />
 
+            <ModelSelectorModal
+                isOpen={isModelModalOpen}
+                onClose={() => setIsModelModalOpen(false)}
+                onSelect={(model) => {
+                    setIsModelModalOpen(false);
+                    navigate(`/catalog?model=${model}`);
+                }}
+            />
+
             <button
                 onClick={() => setIsComandaOpen(true)}
                 className="fixed bottom-6 right-6 md:bottom-8 md:right-8 w-16 h-16 bg-[#FF3F00] hover:bg-[#E63900] active:scale-95 text-white rounded-2xl shadow-xl shadow-[#FF3F00]/30 flex items-center justify-center transition-all z-40 group"
@@ -303,37 +328,6 @@ const PartsCatalog = () => {
                 <ShoppingCart className="w-6 h-6 group-hover:scale-110 transition-transform" />
                 <span className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-[10px] font-black px-2 py-0.5 rounded-full border border-yellow-200">POS</span>
             </button>
-
-            {/* Custom Delete Modal */}
-            {partToDelete && (
-                <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
-                    <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl animate-scale-in">
-                        <div className="p-6">
-                            <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mb-4 text-red-600">
-                                <AlertTriangle className="w-6 h-6" />
-                            </div>
-                            <h3 className="text-xl font-black text-gray-900 mb-2 tracking-tight">Excluir Produto</h3>
-                            <p className="text-sm text-gray-500">
-                                Tem certeza? Esta ação apagará permanentemente a peça do estoque. Essa operação não pode ser desfeita.
-                            </p>
-                        </div>
-                        <div className="bg-gray-50 px-6 py-4 flex gap-3 border-t border-gray-100">
-                            <button
-                                onClick={() => setPartToDelete(null)}
-                                className="flex-1 py-2.5 bg-white border border-gray-300 rounded-xl font-bold text-gray-700 hover:bg-gray-50 transition-colors"
-                            >
-                                Cancelar
-                            </button>
-                            <button
-                                onClick={confirmDeletePart}
-                                className="flex-1 py-2.5 bg-red-600 rounded-xl font-bold text-white hover:bg-red-700 shadow-md shadow-red-600/20 active:scale-95 transition-all"
-                            >
-                                Excluir
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     );
 };
