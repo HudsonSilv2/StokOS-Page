@@ -1,4 +1,4 @@
-# 📦 StokOS - ERP Dashboard & Inventory Manager
+# 📦 StokOS - The Modern ERP Architecture & Wiki
 
 <p align="center">
   <img src="https://img.shields.io/badge/Status-Pronto_para_Produção-emerald?style=for-the-badge" alt="Status">
@@ -7,95 +7,125 @@
   <img src="https://img.shields.io/badge/UX-Mobile_First-orange?style=for-the-badge" alt="UX">
 </p>
 
-O **StokOS** é uma solução completa de PDV (Ponto de Venda) e Gestão de Estoque desenvolvida especificamente para o segmento de moto peças e varejo técnico. Focado em velocidade, precisão financeira e experiência mobile excepcional.
+O **StokOS** é uma plataforma distribuída de PDV e Gestão de Estoque, desenhada para alta performance em dispositivos mobile e total integridade de dados financeiros via Supabase.
 
 ---
 
-## 🚀 Funcionalidades Principais
+## 🏗️ Visão Arquitetural
 
-### � Checkout POS (Ponto de Venda)
-- **Venda em 2 Passos:** Fluxo otimizado para fechar vendas em segundos.
-- **Pagamento Múltiplo:** Divida uma única venda entre Dinheiro, PIX, Cartão (Crédito/Débito) e Fiado com alocação manual de valores.
-- **Identificação de Cliente:** Histórico de compras integrado ao checkout.
+### 🏛️ Contexto no Modelo OSI
+Para entender onde o StokOS opera na rede:
+- **Camada 7 (Aplicação):** Interface de usuário (React) e chamadas REST/GraphQL via Supabase client.
+- **Camada 6 (Apresentação):** Formatação de dados no frontend (BRL, JSONB) e serialização via Axios/Fetch.
+- **Camada 5 (Sessão):** Gerenciada pelo Supabase Auth (JWT) e WebSockets para tempo real (Realtime).
+- **Camada 4 (Transporte):** Comunicação via HTTPS (TLS/SSL) garantindo segurança fim-a-fim.
 
-### 📊 Dashboard & BI (Business Intelligence)
-- **Analytics em Tempo Real:** Ticket Médio, Maior Venda e Volume de Itens.
-- **Rankings de Performance:** Veja quem são seus **Top 5 Clientes** e quais são seus **Top 5 Produtos** por faturamento.
-- **Faturamento Diário:** Gráfico visual de entradas por dia do mês.
-- **Filtros Flexíveis:** Visualize dados de hoje, da semana, do mês ou de períodos personalizados.
-
-### 🏷️ Gestão de Estoque
-- **Catálogo Inteligente:** Filtros por Marca, Categoria e Fornecedor.
-- **Lista de Reposição:** Gera automaticamente lista de itens abaixo do estoque mínimo com exportação para CSV.
-- **Audit Log:** Rastro completo de todas as alterações manuais no estoque.
-
-### 🧾 Documentação & Comprovantes
-- **Recibo Digital:** Geração automática de comprovantes em PNG.
-- **Impressão Térmica:** Suporte nativo para impressoras de 58mm/80mm (ESC/POS).
-- **Histórico Imutável:** Todas as notas geradas ficam salvas para consulta e re-impressão em segundos.
+### 🌐 Fluxo de Dados (Mermaid)
+```mermaid
+graph TD
+    User((Usuário Mobile)) -->|Interaction| React[Frontend React + Tailwind]
+    React -->|API Request| Supabase[Supabase API Gateway]
+    Supabase -->|Auth| Auth[Supabase Auth - JWT]
+    Supabase -->|Query| DB[(PostgreSQL Database)]
+    DB -->|Realtime Update| React
+    React -->|Offline/Local| Storage[HTML5 LocalStorage]
+```
 
 ---
 
-## � Guia de Uso (Wiki)
+## 🗄️ Modelagem do Banco de Dados (ERD)
 
-### 1. Realizando uma Venda Composta
-1. Vá para a aba **Início/Comandas**.
-2. Adicione as peças ao carrinho.
-3. No Checkout, selecione as formas de pagamento (ex: Dinheiro e PIX).
-4. Insira os valores exatos recebidos em cada campo. O sistema validará se a soma bate com o total.
-5. Digite o nome do cliente e clique em **Concluir Venda**.
+O banco de dados PostgreSQL no Supabase segue uma estrutura relacional estrita com RLS (Row Level Security):
 
-### 2. Consultando o Analytics
-1. Acesse **Configurações > Aba Finanças**.
-2. Escolha o período desejado (Hoje, Mês, etc.).
-3. Os cards de KPI e os Rankings de "Mais Vendidos" serão atualizados instantaneamente.
-4. Use o gráfico diário para identificar os dias de maior movimento na loja.
+```mermaid
+erDiagram
+    STORES ||--o{ PARTS : "possui"
+    STORES ||--o{ COMANDAS : "gerencia"
+    STORES ||--o{ CASH_FLOW : "registra"
+    STORES ||--o{ AUDIT_LOGS : "rastreia"
+    CUSTOMERS ||--o{ COMANDAS : "faz"
+    CUSTOMERS ||--o{ NOTAS : "recebe"
+    COMANDAS ||--|{ COMANDA_ITEMS : "contém"
+    COMANDAS ||--o| NOTAS : "gera"
+    PARTS ||--o{ COMANDA_ITEMS : "é vendido em"
 
-### 3. Ajustando o Estoque
-1. Vá em **Configurações > Aba Geral**.
-2. Adicione as Categorias, Marcas e Fornecedores que sua loja utiliza.
-3. No **Estoque**, adicione os produtos vinculando-os a essas informações.
-4. Defina o **Estoque Mínimo** para que o sistema te avise quando precisar comprar mais peças.
-
----
-
-## 🛠️ Detalhes Técnicos
-
-### Estrutura de Tabelas (Supabase)
-- `parts`: Catálogo de produtos e níveis de estoque.
-- `cash_flow`: A fonte da verdade financeira (entradas e saídas).
-- `notas`: Histórico de recibos gerados em JSONB.
-- `comandas`: Registro de ordens de serviço/vendas.
-- `stores`: Suporte nativo para multi-loja.
-- `audit_logs`: Registro de segurança e ações críticas.
-
-### Stack
-- **Frontend:** React + Vite
-- **Estilizacão:** Tailwind CSS v4 (Mobile First)
-- **Backend:** Supabase (PostgreSQL)
-- **Biblioteca de Imagem:** html-to-image
-- **Iconografia:** Lucide React
-
----
-
-## ⚙️ Configuração Local
-
-1. Clone o repositório.
-2. Instale as dependências: `npm install`
-3. Configure o arquivo `.env` com suas credenciais do Supabase:
-   ```env
-   VITE_SUPABASE_URL=seu_url
-   VITE_SUPABASE_ANON_KEY=sua_key
-   ```
-4. Inicie o servidor de desenvolvimento: `npm run dev`
+    STORES {
+        uuid id PK
+        string name
+        string slug
+    }
+    PARTS {
+        uuid id PK
+        string nome
+        numeric valor
+        int quantidade_estoque
+        uuid store_id FK
+    }
+    CASH_FLOW {
+        uuid id PK
+        string type "entrada|saida"
+        numeric amount
+        string description
+        uuid store_id FK
+    }
+    NOTAS {
+        uuid id PK
+        jsonb conteudo_recibo
+        uuid comanda_id FK
+        uuid store_id FK
+    }
+```
 
 ---
 
-## 📈 Roadmap de Evolução
-- [ ] Integração com Leitor de Código de Barras.
-- [ ] Módulo de Ordens de Serviço (Oficina).
-- [ ] Relatórios de Lucratividade Bruta vs Líquida.
-- [ ] Backup Automático em Cloud.
+## 🛒 Fluxos de Processo
+
+### 🔄 Venda e Baixa Automática
+```mermaid
+sequenceDiagram
+    participant U as Usuário
+    participant F as Frontend (React)
+    participant S as Supabase (Backend)
+    participant D as Database (PostgreSQL)
+
+    U->>F: Adiciona Itens ao Checkout
+    F->>F: Valida soma de pagamentos
+    U->>F: Clica em "Concluir Venda"
+    F->>S: Envia Transação (Comanda + CashFlow)
+    S->>D: Insert Comanda & Itens
+    S->>D: Update Estoque em 'parts'
+    S->>D: Insert log em 'audit_logs'
+    D-->>F: Sucesso / Confirmação
+    F->>U: Exibe "Venda Finalizada" + Recibo
+```
 
 ---
-© 2026 StokOS ERP - Soluções para Moto Peças.
+
+## 🛠️ Ferramentas & Camadas de Tecnologia
+
+### 💎 Frontend
+- **React 18 & Vite:** Core do SPA para velocidade extrema.
+- **Tailwind CSS v4:** Design system utility-first e mobile-first.
+- **Lucide-React:** Ícones modernos e leves.
+- **html-to-image:** Renderização de DOM para Imagem (PNG Receipts).
+
+### ⚡ Backend & Infrastrutura
+- **Supabase:** Plataforma de Backend-as-a-Service (BaaS).
+- **PostgreSQL:** Banco de dados relacional robusto.
+- **PostgREST:** Exposição automática de tabelas via API RESTful.
+- **GoTrue:** Serviço de autenticação JWT integrado.
+
+### 🧹 Qualidade & Manutenção
+- **Audit Logging:** Sistema próprio de rastreabilidade para cada alteração de estoque.
+- **Utils Layer:** Módulo `src/utils.js` para centralização de lógica financeira (DRY).
+
+---
+
+## 📖 Guia do Usuário (TL;DR)
+
+1. **PDV Express**: Adicionar peças -> Checkout -> Definir Valores de Pagamento -> Finalizar.
+2. **Consultoria Analítica**: Vá em **Configurações > Finanças** para ver Ticket Médio e Rankings.
+3. **Gestão de Reposição**: Use a **Aba Estoque** para identificar rapidamente o que está acabando.
+
+---
+© 2026 StokOS ERP - Engenharia e Performance.
