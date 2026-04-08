@@ -128,4 +128,50 @@ sequenceDiagram
 3. **Gestão de Reposição**: Use a **Aba Estoque** para identificar rapidamente o que está acabando.
 
 ---
+## 📸 Preview do Sistema
+
+<p align="center">
+  <em>Interface moderna, responsiva e otimizada para operações de estoque e vendas em tempo real.</em>
+</p>
+
+## 📸 Preview do Sistema
+
+<p align="center">
+  <em>Interface moderna, responsiva e otimizada para operações de estoque e vendas em tempo real.</em>
+</p>
+
+---
+
+### 🖥️ Dashboard & Gestão
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/abb63db3-056f-4dc1-90e5-b012f03bb04e" alt="estoque" width="70%" />
+</p>
+
+---
+
+### 🛒 Fluxo de Venda (PDV)
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/4466fee2-9d9f-4fb2-88d4-a858cebc6674" alt="carrinho" width="32%" />
+  <img src="https://github.com/user-attachments/assets/d719b669-20cc-446c-9bb3-ff478879695d" alt="carrinho-pagamento" width="32%" />
+  <img src="https://github.com/user-attachments/assets/a5a2f50e-f164-4e12-ae03-59e9ab823fdb" alt="carrinho-finalizado-nota" width="32%" />
+</p>
+
+---
+
+### 📱 Experiência Mobile
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/c3fb59f8-e10d-4cb2-b0a1-097ca103e28f" alt="dashboard-mobile" width="23%" />
+  <img src="https://github.com/user-attachments/assets/048be451-7c7d-412f-a181-8f8fcda345bd" alt="modelos" width="23%" />
+  <img src="https://github.com/user-attachments/assets/da548adc-ee59-4a38-9b47-afa0927c3432" alt="catalogo" width="23%" />
+  <img src="https://github.com/user-attachments/assets/b8a70792-3418-4d3e-ba95-51dce81f79ae" alt="comanda" width="23%" />
+</p>
+
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/0ce37b18-0ddf-41d8-86d6-270b8a10ef3c" alt="comanda-pagamento" width="23%" />
+  <img src="https://github.com/user-attachments/assets/ad5a1218-911b-404e-8d34-ba1ec0928057" alt="comanda-finalizacao" width="23%" />
+  <img src="https://github.com/user-attachments/assets/4c2f8017-5714-416b-a0ea-83ca3d6a1542" alt="configuracoes" width="23%" />
+</p>
+
+---
+
 © 2026 StokOS ERP - Engenharia e Performance.
