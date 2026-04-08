@@ -134,12 +134,6 @@ sequenceDiagram
   <em>Interface moderna, responsiva e otimizada para operações de estoque e vendas em tempo real.</em>
 </p>
 
-## 📸 Preview do Sistema
-
-<p align="center">
-  <em>Interface moderna, responsiva e otimizada para operações de estoque e vendas em tempo real.</em>
-</p>
-
 ---
 
 ### 🖥️ Dashboard & Gestão
