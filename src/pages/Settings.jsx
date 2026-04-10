@@ -108,7 +108,22 @@ const Settings = () => {
         if (!receiptRef.current) return;
         setIsDownloadingReceipt(true);
         try {
-            const dataUrl = await toPng(receiptRef.current, { backgroundColor: '#fff', pixelRatio: 2 });
+            // Apply capture-specific styles
+            const originalWidth = receiptRef.current.style.width;
+            receiptRef.current.style.width = '320px'; // Fixed capture width
+
+            const dataUrl = await toPng(receiptRef.current, {
+                backgroundColor: '#fff',
+                pixelRatio: 3,
+                style: {
+                    margin: '0',
+                    padding: '24px',
+                    transform: 'none'
+                }
+            });
+
+            receiptRef.current.style.width = originalWidth;
+
             const link = document.createElement('a');
             const id = (previewNota.comanda_id || 'nota').split('-')[0].toUpperCase();
             link.download = `cupom-reimpressao-${id}.png`;
@@ -999,8 +1014,8 @@ const Settings = () => {
                                 <div
                                     ref={receiptRef}
                                     id="reprint-receipt"
-                                    className="bg-white mx-auto shadow-lg rounded-xl"
-                                    style={{ fontFamily: "Arial, Helvetica, sans-serif", width: '360px', padding: '24px', color: '#000' }}
+                                    className="bg-white mx-auto shadow-lg"
+                                    style={{ fontFamily: "Arial, Helvetica, sans-serif", width: '320px', padding: '24px', color: '#000', overflow: 'hidden' }}
                                 >
                                     <div style={{ textAlign: 'center', marginBottom: '15px', borderBottom: '1px dashed #000', paddingBottom: '10px' }}>
                                         <h2 style={{ margin: 0, fontSize: '20px', fontWeight: '900', letterSpacing: '-0.5px' }}>{store?.name?.toUpperCase() || 'STOKOS ERP'}</h2>

@@ -399,7 +399,22 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
         if (!element) return;
         setIsDownloading(true);
         try {
-            const dataUrl = await toPng(element, { backgroundColor: '#fff', pixelRatio: 2 });
+            // Pre-capture styling to ensure clean alignment
+            const originalWidth = element.style.width;
+            element.style.width = '320px';
+            
+            const dataUrl = await toPng(element, { 
+                backgroundColor: '#fff', 
+                pixelRatio: 3,
+                style: {
+                    margin: '0',
+                    padding: '24px',
+                    transform: 'none'
+                }
+            });
+            
+            element.style.width = originalWidth;
+            
             const link = document.createElement('a');
             link.download = `recibo-${successData.comandaId.split('-')[0]}.png`;
             link.href = dataUrl;
@@ -481,8 +496,8 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
 
                             <div
                                 id="digital-receipt"
-                                className="bg-white p-6 shadow-xl w-full max-w-[320px] font-sans text-black"
-                                style={{ minHeight: '400px' }}
+                                className="bg-white shadow-xl w-full max-w-[320px] font-sans text-black overflow-hidden"
+                                style={{ minHeight: '400px', padding: '24px' }}
                             >
                                 <div className="text-center border-b border-dashed border-black pb-4 mb-4">
                                     <h2 className="text-xl font-black leading-none mb-1 text-black tracking-tighter">{store?.name?.toUpperCase() || 'STOKOS ERP'}</h2>
@@ -516,24 +531,24 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
 
                                 <div className="border-t border-dashed border-black pt-4 text-right text-black">
                                     <div className="space-y-0.5">
-                                    {successData.desconto > 0 && (
-                                        <div className="text-[10px] flex justify-between font-black text-black">
-                                            <span>Subtotal:</span>
-                                            <span>R$ {successData.subtotal.toFixed(2)}</span>
-                                        </div>
-                                    )}
-                                    {successData.desconto > 0 && (
-                                        <div className="text-[10px] flex justify-between font-black text-black">
-                                            <span>Desconto:</span>
-                                            <span>- R$ {successData.desconto.toFixed(2)}</span>
-                                        </div>
-                                    )}
-                                    {successData.acrescimo > 0 && (
-                                        <div className="text-[10px] flex justify-between font-black text-black">
-                                            <span>Acréscimo:</span>
-                                            <span>+ R$ {successData.acrescimo.toFixed(2)}</span>
-                                        </div>
-                                    )}
+                                        {(successData.desconto > 0 || successData.acrescimo > 0) && (
+                                            <div className="text-[10px] flex justify-between font-black text-black">
+                                                <span>Subtotal:</span>
+                                                <span>R$ {successData.subtotal.toFixed(2)}</span>
+                                            </div>
+                                        )}
+                                        {successData.desconto > 0 && (
+                                            <div className="text-[10px] flex justify-between font-black text-black">
+                                                <span>Desconto:</span>
+                                                <span>- R$ {successData.desconto.toFixed(2)}</span>
+                                            </div>
+                                        )}
+                                        {successData.acrescimo > 0 && (
+                                            <div className="text-[10px] flex justify-between font-black text-black">
+                                                <span>Acréscimo:</span>
+                                                <span>+ R$ {successData.acrescimo.toFixed(2)}</span>
+                                            </div>
+                                        )}
                                     </div>
                                     <div className="text-base font-black flex justify-between items-end pt-2 text-black mt-2 border-t border-black/10">
                                         <span className="text-[10px] mb-1">TOTAL:</span>

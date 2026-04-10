@@ -110,9 +110,9 @@ export const buildReceiptHTML = ({ storeName, subtitle, date, docId, paymentMeth
     const totalFormatted = formatBRL(total);
 
     return `
-        <div style="text-align:center;margin-bottom:10px;border-bottom:1px dashed #000;padding-bottom:10px;">
-            <h2 style="margin:0;font-size:18px;font-weight:900;letter-spacing:-0.5px;">${storeName?.toUpperCase() || 'STOKOS ERP'}</h2>
-            <p style="margin:2px 0;font-size:11px;font-weight:bold;">${subtitle?.toUpperCase()}</p>
+        <div style="text-align:center;margin-bottom:12px;border-bottom:1px dashed #000;padding-bottom:10px;">
+            <h2 style="margin:0;font-size:20px;font-weight:900;letter-spacing:-0.5px;line-height:1;">${storeName?.toUpperCase() || 'STOKOS ERP'}</h2>
+            <p style="margin:4px 0 0;font-size:11px;font-weight:900;text-transform:uppercase;">${subtitle?.toUpperCase()}</p>
         </div>
         
         <div style="margin-bottom:15px;font-size:11px;font-weight:bold;line-height:1.4;">
