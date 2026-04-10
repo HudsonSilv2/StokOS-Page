@@ -314,13 +314,26 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                 <title>Recibo - ${successData.comandaId.split('-')[0]}</title>
                 <style>
                     body { font-family: Arial, Helvetica, sans-serif; width: 300px; margin: 10px auto; color: #000; background: #fff; }
-                    .header { text-align: center; margin-bottom: 15px; border-bottom: 1px dashed #000; padding-bottom: 15px; }
-                    .header h2 { margin: 0; font-size: 16px; font-weight: 900; color: #000; }
-                    .header p { margin: 2px 0; font-size: 10px; font-weight: 900; color: #000; }
-                    table { width: 100%; border-collapse: collapse; margin-bottom: 15px; color: #000; }
-                    th { font-size: 10px; border-bottom: 1px dashed #000; padding-bottom: 4px; text-align: left; font-weight: 900; color: #000; }
-                    .total-box { border-top: 1px dashed #000; padding-top: 10px; text-align: right; font-weight: 900; font-size: 15px; color: #000; }
+                    .header { text-align: center; margin-bottom: 10px; border-bottom: 1px dashed #000; padding-bottom: 10px; }
+                    .header h2 { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: -0.5px; }
+                    .header p { margin: 2px 0; font-size: 11px; font-weight: bold; }
+                    
+                    .info { margin-bottom: 15px; font-size: 11px; font-weight: bold; line-height: 1.4; }
+                    .info-row { display: flex; justify-content: space-between; }
+                    
+                    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; color: #000; }
+                    th { font-size: 11px; border-bottom: 1px dashed #000; padding-bottom: 4px; text-align: left; font-weight: 900; }
+                    td { padding: 4px 0; font-size: 11px; border-bottom: 1px dashed #000; font-weight: bold; line-height: 1.2; }
+                    
+                    .total-box { border-top: 1px dashed #000; padding-top: 8px; text-align: right; font-weight: 900; font-size: 14px; line-height: 1.4; }
+                    .sub-row { font-size: 11px; display: flex; justify-content: space-between; }
+                    .grand-total { font-size: 16px; font-weight: 900; display: flex; justify-content: space-between; margin-top: 4px; border-top: 1px solid #000; padding-top: 4px; }
+                    
                     .footer { text-align: center; margin-top: 25px; font-size: 10px; color: #000; border-top: 1px dashed #000; padding-top: 10px; font-weight: 900; }
+                    .footer strong { display: block; margin: 6px 0; font-size: 11px; }
+                    .contato { font-size: 13px; font-weight: 900; margin: 4px 0; }
+                    .stokos { font-size: 8px; margin-top: 10px; border-top: 1px solid #eee; padding-top: 4px; font-weight: bold; }
+                    
                     @media print { margin: 0; }
                 </style>
             </head>
@@ -328,11 +341,15 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                 <div class="header">
                     <h2>${store?.name?.toUpperCase() || 'STOKOS ERP'}</h2>
                     <p>COMPROVANTE NÃO FISCAL</p>
-                    <p>DATA: ${formattedDate}</p>
-                    <p>DOC: ${successData.comandaId.split('-')[0].toUpperCase()}</p>
-                    <p>PGTO: ${successData.pagamento || 'N/A'}</p>
-                    <p>CLIENTE: ${successData.customerName?.toUpperCase() || 'CONSUMIDOR'}</p>
                 </div>
+                
+                <div class="info">
+                    <div class="info-row"><span>DATA:</span> <span>${formattedDate}</span></div>
+                    <div class="info-row"><span>DOC:</span> <span>${successData.comandaId.split('-')[0].toUpperCase()}</span></div>
+                    <div class="info-row"><span>PGTO:</span> <span>${successData.pagamento || 'N/A'}</span></div>
+                    <div class="info-row"><span>CLIENTE:</span> <span>${successData.customerName?.toUpperCase() || 'CONSUMIDOR'}</span></div>
+                </div>
+
                 <table>
                     <thead>
                         <tr>
@@ -345,18 +362,23 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                         ${itemsHtml}
                     </tbody>
                 </table>
+
                 <div class="total-box">
                     ${successData.desconto > 0 || successData.acrescimo > 0 ? `
-                        <div style="font-size: 10px; font-weight: 900; margin-bottom: 2px; color: #000;">SUBTOTAL: ${parseFloat(successData.subtotal || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>
-                        ${successData.desconto > 0 ? `<div style="font-size: 10px; font-weight: 900; margin-bottom: 2px; color: #000;">DESCONTO: - ${parseFloat(successData.desconto || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>` : ''}
-                        ${successData.acrescimo > 0 ? `<div style="font-size: 10px; font-weight: 900; margin-bottom: 4px; color: #000;">ACRÉSCIMO: + ${parseFloat(successData.acrescimo || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>` : ''}
+                        <div class="sub-row"><span>SUBTOTAL:</span> <span>${parseFloat(successData.subtotal || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span></div>
+                        ${successData.desconto > 0 ? `<div class="sub-row"><span>DESCONTO:</span> <span>- ${parseFloat(successData.desconto || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span></div>` : ''}
+                        ${successData.acrescimo > 0 ? `<div class="sub-row"><span>ACRÉSCIMO:</span> <span>+ ${parseFloat(successData.acrescimo || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span></div>` : ''}
                     ` : ''}
-                    TOTAL: ${total}
+                    <div class="grand-total">
+                        <span>TOTAL:</span> <span>${total}</span>
+                    </div>
                 </div>
+
                 <div class="footer">
                     AGRADECEMOS A PREFERÊNCIA!<br>
-                    <strong style="display:block;margin:5px 0;font-weight:900;">CONFERIR PRODUTO NA HORA DA COMPRA</strong>
-                    GERADO VIA STOKOS
+                    <strong>CONFERIR PRODUTO NA HORA DA COMPRA</strong>
+                    <div class="contato">CONTATO: 84 991509170</div>
+                    <div class="stokos">GERADO VIA STOKOS</div>
                 </div>
                 <script>
                     window.onload = function() { 
@@ -463,12 +485,14 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                                 style={{ minHeight: '400px' }}
                             >
                                 <div className="text-center border-b border-dashed border-black pb-4 mb-4">
-                                    <h2 className="text-lg font-black leading-none mb-1 text-black">{store?.name?.toUpperCase() || 'STOKOS ERP'}</h2>
-                                    <p className="text-[10px] font-bold text-black">COMPROVANTE NÃO FISCAL</p>
-                                    <p className="text-[10px] mt-2 text-black">DATA: {new Date(successData.data).toLocaleString('pt-BR')}</p>
-                                    <p className="text-[10px] text-black">DOC: {successData.comandaId.split('-')[0].toUpperCase()}</p>
-                                    <p className="text-[10px] text-black">PGTO: {successData.pagamento || 'N/A'}</p>
-                                    <p className="text-[10px] font-black mt-1 text-black">CLIENTE: {successData.customerName?.toUpperCase() || 'CONSUMIDOR'}</p>
+                                    <h2 className="text-xl font-black leading-none mb-1 text-black tracking-tighter">{store?.name?.toUpperCase() || 'STOKOS ERP'}</h2>
+                                    <p className="text-[10px] font-black text-black">COMPROVANTE NÃO FISCAL</p>
+                                    <div className="mt-4 text-[10px] font-bold text-black space-y-0.5 text-left border-t border-dashed border-black pt-4">
+                                        <div className="flex justify-between"><span>DATA:</span> <span>{new Date(successData.data).toLocaleString('pt-BR')}</span></div>
+                                        <div className="flex justify-between"><span>DOC:</span> <span>{successData.comandaId.split('-')[0].toUpperCase()}</span></div>
+                                        <div className="flex justify-between"><span>PGTO:</span> <span>{successData.pagamento || 'N/A'}</span></div>
+                                        <div className="flex justify-between font-black"><span>CLIENTE:</span> <span>{successData.customerName?.toUpperCase() || 'CONSUMIDOR'}</span></div>
+                                    </div>
                                 </div>
 
                                 <table className="w-full text-left text-[11px] mb-4 text-black">
@@ -490,7 +514,8 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                                     </tbody>
                                 </table>
 
-                                <div className="border-t border-dashed border-black pt-4 text-right space-y-1 text-black">
+                                <div className="border-t border-dashed border-black pt-4 text-right text-black">
+                                    <div className="space-y-0.5">
                                     {successData.desconto > 0 && (
                                         <div className="text-[10px] flex justify-between font-black text-black">
                                             <span>Subtotal:</span>
@@ -509,16 +534,18 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                                             <span>+ R$ {successData.acrescimo.toFixed(2)}</span>
                                         </div>
                                     )}
-                                    <div className="text-base font-black flex justify-between items-end pt-2 text-black">
+                                    </div>
+                                    <div className="text-base font-black flex justify-between items-end pt-2 text-black mt-2 border-t border-black/10">
                                         <span className="text-[10px] mb-1">TOTAL:</span>
                                         <span>{successData.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
                                     </div>
                                 </div>
 
                                 <div className="mt-8 pt-4 border-t border-dashed border-black text-center text-[10px] text-black uppercase">
-                                    <p className="font-black text-black mb-2">CONFERIR PRODUTO NA HORA DA COMPRA</p>
                                     <p className="font-bold">Agradecemos a preferência!</p>
-                                    <p className="mt-1 font-black">Gerado via StokOS</p>
+                                    <p className="font-black text-black my-2">CONFERIR PRODUTO NA HORA DA COMPRA</p>
+                                    <p className="font-black text-xs border border-black py-1 px-4 inline-block">CONTATO: 84 991509170</p>
+                                    <p className="mt-4 font-bold text-[8px] opacity-50">Gerado via StokOS</p>
                                 </div>
                             </div>
                         </div>

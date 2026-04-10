@@ -98,10 +98,10 @@ export const downloadReceiptAsImage = async (innerHTML, filename) => {
  * @param {string} [params.customerName]
  * @returns {string}
  */
-export const buildReceiptHTML = ({ storeName, subtitle, date, docId, paymentMethod, items, subtotal, desconto, acrescimo, total, customerName }) => {
+export const buildReceiptHTML = ({ storeName, subtitle, date, docId, paymentMethod, items, subtotal, desconto, acrescimo, total, customerName, phone }) => {
     const itemsHtml = items.map(item => `
         <tr>
-            <td style="padding:4px 0;text-align:left;font-size:12px;border-bottom:1px dashed #000;font-weight:bold;">${item.nome}</td>
+            <td style="padding:4px 0;text-align:left;font-size:12px;border-bottom:1px dashed #000;font-weight:bold;line-height:1.2;">${item.nome}</td>
             <td style="padding:4px 0;text-align:center;font-size:12px;border-bottom:1px dashed #000;font-weight:bold;">${item.qtd}</td>
             <td style="padding:4px 0;text-align:right;font-size:12px;border-bottom:1px dashed #000;font-weight:bold;">R$ ${item.total.toFixed(2)}</td>
         </tr>
@@ -110,36 +110,45 @@ export const buildReceiptHTML = ({ storeName, subtitle, date, docId, paymentMeth
     const totalFormatted = formatBRL(total);
 
     return `
-        <div style="text-align:center;margin-bottom:15px;border-bottom:1px dashed #000;padding-bottom:10px;">
-            <h2 style="margin:0;font-size:18px;">${storeName}</h2>
-            <p style="margin:2px 0;font-size:12px;">${subtitle}</p>
-            <p style="margin:2px 0;font-size:12px;">Data: ${date}</p>
-            <p style="margin:2px 0;font-size:12px;">Doc: ${docId}</p>
-            ${customerName ? `<p style="margin:2px 0;font-size:12px;">Cliente: ${customerName}</p>` : ''}
-            <p style="margin:2px 0;font-size:12px;">Pgto: ${paymentMethod}</p>
+        <div style="text-align:center;margin-bottom:10px;border-bottom:1px dashed #000;padding-bottom:10px;">
+            <h2 style="margin:0;font-size:18px;font-weight:900;letter-spacing:-0.5px;">${storeName?.toUpperCase() || 'STOKOS ERP'}</h2>
+            <p style="margin:2px 0;font-size:11px;font-weight:bold;">${subtitle?.toUpperCase()}</p>
         </div>
-        <table style="width:100%;border-collapse:collapse;margin-bottom:15px;">
+        
+        <div style="margin-bottom:15px;font-size:11px;font-weight:bold;line-height:1.4;">
+            <div style="display:flex;justify-content:space-between;"><span>DATA:</span> <span>${date}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span>DOC:</span> <span>${docId}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span>PGTO:</span> <span>${paymentMethod || 'N/A'}</span></div>
+            ${customerName ? `<div style="display:flex;justify-content:space-between;"><span>CLIENTE:</span> <span>${customerName?.toUpperCase()}</span></div>` : ''}
+        </div>
+
+        <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
             <thead>
                 <tr>
-                    <th style="font-size:12px;border-bottom:1px dashed #000;padding-bottom:4px;text-align:left;">Item</th>
-                    <th style="font-size:12px;border-bottom:1px dashed #000;padding-bottom:4px;text-align:center;">Qtd</th>
-                    <th style="font-size:12px;border-bottom:1px dashed #000;padding-bottom:4px;text-align:right;">Total</th>
+                    <th style="font-size:11px;border-bottom:1px dashed #000;padding-bottom:4px;text-align:left;font-weight:900;">ITEM</th>
+                    <th style="font-size:11px;border-bottom:1px dashed #000;padding-bottom:4px;text-align:center;font-weight:900;">QTD</th>
+                    <th style="font-size:11px;border-bottom:1px dashed #000;padding-bottom:4px;text-align:right;font-weight:900;">TOTAL</th>
                 </tr>
             </thead>
             <tbody>${itemsHtml}</tbody>
         </table>
-        <div style="border-top:1px dashed #000;padding-top:10px;text-align:right;font-weight:bold;font-size:16px;">
+
+        <div style="border-top:1px dashed #000;padding-top:8px;text-align:right;font-weight:bold;font-size:14px;line-height:1.4;">
             ${desconto > 0 || acrescimo > 0 ? `
-                <div style="font-size:12px;font-weight:bold;margin-bottom:2px;">Subtotal: ${formatBRL(subtotal)}</div>
-                ${desconto > 0 ? `<div style="font-size:12px;font-weight:bold;margin-bottom:2px;color:#000;">Desconto: - ${formatBRL(desconto)}</div>` : ''}
-                ${acrescimo > 0 ? `<div style="font-size:12px;font-weight:bold;margin-bottom:4px;color:#000;">Acréscimo: + ${formatBRL(acrescimo)}</div>` : ''}
+                <div style="font-size:11px;display:flex;justify-content:space-between;"><span>SUBTOTAL:</span> <span>${formatBRL(subtotal)}</span></div>
+                ${desconto > 0 ? `<div style="font-size:11px;display:flex;justify-content:space-between;"><span>DESCONTO:</span> <span>- ${formatBRL(desconto)}</span></div>` : ''}
+                ${acrescimo > 0 ? `<div style="font-size:11px;display:flex;justify-content:space-between;"><span>ACRÉSCIMO:</span> <span>+ ${formatBRL(acrescimo)}</span></div>` : ''}
             ` : ''}
-            Valor Total: ${totalFormatted}
+            <div style="font-size:16px;font-weight:900;display:flex;justify-content:space-between;margin-top:4px;border-top:1px solid #000;padding-top:4px;">
+                <span>TOTAL:</span> <span>${totalFormatted}</span>
+            </div>
         </div>
-        <div style="text-align:center;margin-top:20px;font-size:11px;color:#000;font-weight:bold;">
-            Agradecemos a preferência!<br>
-            <strong style="display:block;margin:5px 0;color:#000;font-size:12px;font-weight:900;">CONFERIR PRODUTO NA HORA DA COMPRA</strong>
-            Gerado via StokOS
+
+        <div style="text-align:center;margin-top:25px;font-size:10px;color:#000;font-weight:bold;border-top:1px dashed #000;padding-top:10px;">
+            AGRADECEMOS A PREFERÊNCIA!<br>
+            <strong style="display:block;margin:6px 0;color:#000;font-size:11px;font-weight:900;">CONFERIR PRODUTO NA HORA DA COMPRA</strong>
+            <div style="font-size:13px;font-weight:900;margin:4px 0;">CONTATO: ${phone || '84 991509170'}</div>
+            <div style="font-size:9px;margin-top:10px;border-top:1px solid #eee;padding-top:4px;">GERADO VIA STOKOS</div>
         </div>
     `;
 };

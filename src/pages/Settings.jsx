@@ -140,7 +140,8 @@ const Settings = () => {
             desconto: parseFloat(content.desconto || 0),
             acrescimo: parseFloat(content.acrescimo || 0),
             total: parseFloat(content.total || 0),
-            customerName: content.cliente || 'CONSUMIDOR'
+            customerName: content.cliente?.nome || 'CONSUMIDOR',
+            phone: '84 991509170'
         });
 
         const printWindow = window.open('', '_blank');
@@ -763,8 +764,8 @@ const Settings = () => {
                                             key={p.id}
                                             onClick={() => setFinancePeriod(p.id)}
                                             className={`px-4 py-2.5 text-[10px] font-black uppercase tracking-widest rounded-xl border transition-all active:scale-95 whitespace-nowrap snap-start ${financePeriod === p.id
-                                                    ? 'bg-gray-900 text-white border-gray-900 shadow-lg shadow-gray-900/10'
-                                                    : 'bg-white text-gray-500 border-gray-200 hover:border-gray-400 hover:text-gray-700'
+                                                ? 'bg-gray-900 text-white border-gray-900 shadow-lg shadow-gray-900/10'
+                                                : 'bg-white text-gray-500 border-gray-200 hover:border-gray-400 hover:text-gray-700'
                                                 }`}
                                         >
                                             {p.label}
@@ -1002,13 +1003,15 @@ const Settings = () => {
                                     style={{ fontFamily: "Arial, Helvetica, sans-serif", width: '360px', padding: '24px', color: '#000' }}
                                 >
                                     <div style={{ textAlign: 'center', marginBottom: '15px', borderBottom: '1px dashed #000', paddingBottom: '10px' }}>
-                                        <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '900' }}>{store?.name || 'STOKOS ERP'}</h2>
-                                        <p style={{ margin: '2px 0', fontSize: '12px', fontWeight: 'bold' }}>Comprovante Não Fiscal</p>
-                                        <p style={{ margin: '2px 0', fontSize: '12px', fontWeight: 'bold' }}>(VIA SECUNDÁRIA)</p>
-                                        <p style={{ margin: '2px 0', fontSize: '12px', fontWeight: 'bold' }}>Data: {formattedDate}</p>
-                                        <p style={{ margin: '2px 0', fontSize: '12px', fontWeight: 'bold' }}>Doc: {docId}</p>
-                                        {content.cliente && <p style={{ margin: '2px 0', fontSize: '12px', fontWeight: 'bold' }}>Cliente: {content.cliente}</p>}
-                                        <p style={{ margin: '2px 0', fontSize: '12px', fontWeight: 'bold' }}>Pgto: {content.pagamento || 'N/A'}</p>
+                                        <h2 style={{ margin: 0, fontSize: '20px', fontWeight: '900', letterSpacing: '-0.5px' }}>{store?.name?.toUpperCase() || 'STOKOS ERP'}</h2>
+                                        <p style={{ margin: '2px 0', fontSize: '11px', fontWeight: '900', textTransform: 'uppercase' }}>Comprovante Não Fiscal</p>
+                                        <p style={{ margin: '2px 0', fontSize: '10px', fontWeight: '900' }}>(VIA SECUNDÁRIA)</p>
+                                        <div style={{ marginTop: '10px', textAlign: 'left', fontSize: '11px', fontWeight: '900', borderTop: '1px dashed #000', paddingTop: '8px' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>DATA:</span> <span>{formattedDate}</span></div>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>DOC:</span> <span>{docId}</span></div>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>PGTO:</span> <span>{content.pagamento || 'N/A'}</span></div>
+                                            {content.cliente && <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '900' }}><span>CLIENTE:</span> <span>{content.cliente?.toUpperCase()}</span></div>}
+                                        </div>
                                     </div>
 
                                     <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '15px' }}>
@@ -1041,10 +1044,11 @@ const Settings = () => {
                                         Valor Total: {total}
                                     </div>
 
-                                    <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '11px', color: '#000', fontWeight: '900' }}>
-                                        Agradecemos a preferência!<br />
-                                        <b style={{ display: 'block', margin: '5px 0', color: '#000', fontSize: '12px', fontWeight: '900' }}>CONFERIR PRODUTO NA HORA DA COMPRA</b>
-                                        Gerado via StokOS
+                                    <div style={{ textAlign: 'center', marginTop: '25px', fontSize: '11px', color: '#000', fontWeight: '900', textTransform: 'uppercase' }}>
+                                        <p style={{ margin: '0', fontWeight: 'bold' }}>Agradecemos a preferência!</p>
+                                        <p style={{ margin: '8px 0', fontWeight: '900', fontSize: '12px' }}>CONFERIR PRODUTO NA HORA DA COMPRA</p>
+                                        <span style={{ display: 'inline-block', padding: '2px 10px', border: '1px solid #000', fontWeight: '999', fontSize: '13px' }}>CONTATO: 84 991509170</span>
+                                        <p style={{ marginTop: '15px', fontSize: '9px', fontWeight: 'bold', opacity: '0.6' }}>Gerado via StokOS</p>
                                     </div>
                                 </div>
                             </div>
