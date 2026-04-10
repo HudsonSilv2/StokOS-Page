@@ -122,6 +122,51 @@ const Settings = () => {
         }
     };
 
+    const handlePrintReceipt = () => {
+        const content = getPreviewContent();
+        if (!content) return;
+
+        const formattedDate = new Date(content.data || previewNota.created_at).toLocaleString('pt-BR');
+        const docId = (previewNota.comanda_id || '').split('-')[0].toUpperCase();
+
+        const html = buildReceiptHTML({
+            storeName: store?.name || 'STOKOS ERP',
+            subtitle: 'REIMPRESSÃO / COMPROVANTE NÃO FISCAL',
+            date: formattedDate,
+            docId: docId,
+            paymentMethod: content.pagamento || 'N/A',
+            items: content.items,
+            subtotal: parseFloat(content.subtotal || 0),
+            desconto: parseFloat(content.desconto || 0),
+            acrescimo: parseFloat(content.acrescimo || 0),
+            total: parseFloat(content.total || 0),
+            customerName: content.cliente || 'CONSUMIDOR'
+        });
+
+        const printWindow = window.open('', '_blank');
+        printWindow.document.write(`
+            <html>
+                <head>
+                    <title>Reimpressão - ${docId}</title>
+                    <style>
+                        body { font-family: Arial, Helvetica, sans-serif; width: 300px; margin: 10px auto; color: #000; font-weight: bold; }
+                        @media print { margin: 0; }
+                    </style>
+                </head>
+                <body>
+                    ${html}
+                    <script>
+                        window.onload = function() { 
+                            window.print(); 
+                            setTimeout(() => window.close(), 100);
+                        }
+                    </script>
+                </body>
+            </html>
+        `);
+        printWindow.document.close();
+    };
+
     const getPreviewContent = () => {
         if (!previewNota) return null;
         const content = typeof previewNota.conteudo_recibo === 'string' ? JSON.parse(previewNota.conteudo_recibo) : previewNota.conteudo_recibo;
@@ -954,32 +999,32 @@ const Settings = () => {
                                     ref={receiptRef}
                                     id="reprint-receipt"
                                     className="bg-white mx-auto shadow-lg rounded-xl"
-                                    style={{ fontFamily: "'Courier New', Courier, monospace", width: '360px', padding: '24px', color: '#000' }}
+                                    style={{ fontFamily: "Arial, Helvetica, sans-serif", width: '360px', padding: '24px', color: '#000' }}
                                 >
                                     <div style={{ textAlign: 'center', marginBottom: '15px', borderBottom: '1px dashed #000', paddingBottom: '10px' }}>
-                                        <h2 style={{ margin: 0, fontSize: '18px' }}>{store?.name || 'STOKOS ERP'}</h2>
-                                        <p style={{ margin: '2px 0', fontSize: '12px' }}>Comprovante Não Fiscal</p>
-                                        <p style={{ margin: '2px 0', fontSize: '12px' }}>(VIA SECUNDÁRIA)</p>
-                                        <p style={{ margin: '2px 0', fontSize: '12px' }}>Data: {formattedDate}</p>
-                                        <p style={{ margin: '2px 0', fontSize: '12px' }}>Doc: {docId}</p>
-                                        {content.cliente && <p style={{ margin: '2px 0', fontSize: '12px' }}>Cliente: {content.cliente}</p>}
-                                        <p style={{ margin: '2px 0', fontSize: '12px' }}>Pgto: {content.pagamento || 'N/A'}</p>
+                                        <h2 style={{ margin: 0, fontSize: '18px', fontWeight: '900' }}>{store?.name || 'STOKOS ERP'}</h2>
+                                        <p style={{ margin: '2px 0', fontSize: '12px', fontWeight: 'bold' }}>Comprovante Não Fiscal</p>
+                                        <p style={{ margin: '2px 0', fontSize: '12px', fontWeight: 'bold' }}>(VIA SECUNDÁRIA)</p>
+                                        <p style={{ margin: '2px 0', fontSize: '12px', fontWeight: 'bold' }}>Data: {formattedDate}</p>
+                                        <p style={{ margin: '2px 0', fontSize: '12px', fontWeight: 'bold' }}>Doc: {docId}</p>
+                                        {content.cliente && <p style={{ margin: '2px 0', fontSize: '12px', fontWeight: 'bold' }}>Cliente: {content.cliente}</p>}
+                                        <p style={{ margin: '2px 0', fontSize: '12px', fontWeight: 'bold' }}>Pgto: {content.pagamento || 'N/A'}</p>
                                     </div>
 
                                     <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '15px' }}>
                                         <thead>
                                             <tr>
-                                                <th style={{ fontSize: '12px', borderBottom: '1px dashed #000', paddingBottom: '4px', textAlign: 'left' }}>Item</th>
-                                                <th style={{ fontSize: '12px', borderBottom: '1px dashed #000', paddingBottom: '4px', textAlign: 'center' }}>Qtd</th>
-                                                <th style={{ fontSize: '12px', borderBottom: '1px dashed #000', paddingBottom: '4px', textAlign: 'right' }}>Total</th>
+                                                <th style={{ fontSize: '12px', borderBottom: '1px dashed #000', paddingBottom: '4px', textAlign: 'left', fontWeight: '900' }}>Item</th>
+                                                <th style={{ fontSize: '12px', borderBottom: '1px dashed #000', paddingBottom: '4px', textAlign: 'center', fontWeight: '900' }}>Qtd</th>
+                                                <th style={{ fontSize: '12px', borderBottom: '1px dashed #000', paddingBottom: '4px', textAlign: 'right', fontWeight: '900' }}>Total</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             {content.items.map((item, idx) => (
                                                 <tr key={idx}>
-                                                    <td style={{ padding: '4px 0', textAlign: 'left', fontSize: '12px', borderBottom: '1px dashed #ccc' }}>{item.nome}</td>
-                                                    <td style={{ padding: '4px 0', textAlign: 'center', fontSize: '12px', borderBottom: '1px dashed #ccc' }}>{item.qtd}</td>
-                                                    <td style={{ padding: '4px 0', textAlign: 'right', fontSize: '12px', borderBottom: '1px dashed #ccc' }}>R$ {item.total.toFixed(2)}</td>
+                                                    <td style={{ padding: '4px 0', textAlign: 'left', fontSize: '12px', borderBottom: '1px dashed #000', fontWeight: 'bold' }}>{item.nome}</td>
+                                                    <td style={{ padding: '4px 0', textAlign: 'center', fontSize: '12px', borderBottom: '1px dashed #000', fontWeight: 'bold' }}>{item.qtd}</td>
+                                                    <td style={{ padding: '4px 0', textAlign: 'right', fontSize: '12px', borderBottom: '1px dashed #000', fontWeight: 'bold' }}>R$ {item.total.toFixed(2)}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -988,17 +1033,17 @@ const Settings = () => {
                                     <div style={{ borderTop: '1px dashed #000', paddingTop: '10px', textAlign: 'right', fontWeight: 'bold', fontSize: '16px' }}>
                                         {(content.desconto > 0 || content.acrescimo > 0) && (
                                             <>
-                                                <div style={{ fontSize: '12px', fontWeight: 'normal', marginBottom: '2px' }}>Subtotal: {formatBRL(content.subtotal || 0)}</div>
-                                                {content.desconto > 0 && <div style={{ fontSize: '12px', fontWeight: 'normal', marginBottom: '2px', color: '#555' }}>Desconto: - {formatBRL(content.desconto)}</div>}
-                                                {content.acrescimo > 0 && <div style={{ fontSize: '12px', fontWeight: 'normal', marginBottom: '4px', color: '#555' }}>Acréscimo: + {formatBRL(content.acrescimo)}</div>}
+                                                <div style={{ fontSize: '12px', fontWeight: '900', marginBottom: '2px' }}>Subtotal: {formatBRL(content.subtotal || 0)}</div>
+                                                {content.desconto > 0 && <div style={{ fontSize: '12px', fontWeight: '900', marginBottom: '2px', color: '#000' }}>Desconto: - {formatBRL(content.desconto)}</div>}
+                                                {content.acrescimo > 0 && <div style={{ fontSize: '12px', fontWeight: '900', marginBottom: '4px', color: '#000' }}>Acréscimo: + {formatBRL(content.acrescimo)}</div>}
                                             </>
                                         )}
                                         Valor Total: {total}
                                     </div>
 
-                                    <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '10px', color: '#555' }}>
+                                    <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '11px', color: '#000', fontWeight: '900' }}>
                                         Agradecemos a preferência!<br />
-                                        <b style={{ display: 'block', margin: '5px 0', color: '#000', fontSize: '11px' }}>CONFERIR PRODUTO NA HORA DA COMPRA</b>
+                                        <b style={{ display: 'block', margin: '5px 0', color: '#000', fontSize: '12px', fontWeight: '900' }}>CONFERIR PRODUTO NA HORA DA COMPRA</b>
                                         Gerado via StokOS
                                     </div>
                                 </div>
@@ -1013,7 +1058,7 @@ const Settings = () => {
                                     Fechar
                                 </button>
                                 <button
-                                    onClick={() => window.print()}
+                                    onClick={handlePrintReceipt}
                                     className="flex-1 py-3 bg-white border border-gray-200 rounded-xl font-black text-xs uppercase tracking-widest text-gray-600 flex items-center justify-center gap-2 hover:border-blue-300 hover:text-blue-600 transition-all active:scale-95"
                                 >
                                     <Printer className="w-4 h-4" />

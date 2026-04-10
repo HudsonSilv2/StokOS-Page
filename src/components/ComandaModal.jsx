@@ -302,9 +302,9 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
 
         let itemsHtml = successData.items.map(item => `
             <tr>
-                <td style="padding: 4px 0; text-align: left; font-size: 11px; border-bottom: 1px dashed #eee;">${item.nome}</td>
-                <td style="padding: 4px 0; text-align: center; font-size: 11px; border-bottom: 1px dashed #eee;">${item.qtd}</td>
-                <td style="padding: 4px 0; text-align: right; font-size: 11px; border-bottom: 1px dashed #eee;">R$ ${item.total.toFixed(2)}</td>
+                <td style="padding: 4px 0; text-align: left; font-size: 11px; border-bottom: 1px dashed #000; font-weight: 900;">${item.nome}</td>
+                <td style="padding: 4px 0; text-align: center; font-size: 11px; border-bottom: 1px dashed #000; font-weight: 900;">${item.qtd}</td>
+                <td style="padding: 4px 0; text-align: right; font-size: 11px; border-bottom: 1px dashed #000; font-weight: 900;">R$ ${item.total.toFixed(2)}</td>
             </tr>
         `).join('');
 
@@ -313,14 +313,14 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
             <head>
                 <title>Recibo - ${successData.comandaId.split('-')[0]}</title>
                 <style>
-                    body { font-family: 'Courier New', Courier, monospace; width: 300px; margin: 10px auto; color: #000; background: #fff; }
+                    body { font-family: Arial, Helvetica, sans-serif; width: 300px; margin: 10px auto; color: #000; background: #fff; }
                     .header { text-align: center; margin-bottom: 15px; border-bottom: 1px dashed #000; padding-bottom: 15px; }
-                    .header h2 { margin: 0; font-size: 16px; font-weight: 900; }
-                    .header p { margin: 2px 0; font-size: 10px; font-weight: bold; }
-                    table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
-                    th { font-size: 10px; border-bottom: 1px dashed #000; padding-bottom: 4px; text-align: left; font-weight: 900; }
-                    .total-box { border-top: 1px dashed #000; padding-top: 10px; text-align: right; font-weight: 900; font-size: 15px; }
-                    .footer { text-align: center; margin-top: 25px; font-size: 9px; color: #000; border-top: 1px dashed #000; padding-top: 10px; }
+                    .header h2 { margin: 0; font-size: 16px; font-weight: 900; color: #000; }
+                    .header p { margin: 2px 0; font-size: 10px; font-weight: 900; color: #000; }
+                    table { width: 100%; border-collapse: collapse; margin-bottom: 15px; color: #000; }
+                    th { font-size: 10px; border-bottom: 1px dashed #000; padding-bottom: 4px; text-align: left; font-weight: 900; color: #000; }
+                    .total-box { border-top: 1px dashed #000; padding-top: 10px; text-align: right; font-weight: 900; font-size: 15px; color: #000; }
+                    .footer { text-align: center; margin-top: 25px; font-size: 10px; color: #000; border-top: 1px dashed #000; padding-top: 10px; font-weight: 900; }
                     @media print { margin: 0; }
                 </style>
             </head>
@@ -347,14 +347,15 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                 </table>
                 <div class="total-box">
                     ${successData.desconto > 0 || successData.acrescimo > 0 ? `
-                        <div style="font-size: 10px; font-weight: normal; margin-bottom: 2px;">SUBTOTAL: ${parseFloat(successData.subtotal || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>
-                        ${successData.desconto > 0 ? `<div style="font-size: 10px; font-weight: normal; margin-bottom: 2px;">DESCONTO: - ${parseFloat(successData.desconto || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>` : ''}
-                        ${successData.acrescimo > 0 ? `<div style="font-size: 10px; font-weight: normal; margin-bottom: 4px;">ACRÉSCIMO: + ${parseFloat(successData.acrescimo || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>` : ''}
+                        <div style="font-size: 10px; font-weight: 900; margin-bottom: 2px; color: #000;">SUBTOTAL: ${parseFloat(successData.subtotal || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>
+                        ${successData.desconto > 0 ? `<div style="font-size: 10px; font-weight: 900; margin-bottom: 2px; color: #000;">DESCONTO: - ${parseFloat(successData.desconto || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>` : ''}
+                        ${successData.acrescimo > 0 ? `<div style="font-size: 10px; font-weight: 900; margin-bottom: 4px; color: #000;">ACRÉSCIMO: + ${parseFloat(successData.acrescimo || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</div>` : ''}
                     ` : ''}
                     TOTAL: ${total}
                 </div>
                 <div class="footer">
                     AGRADECEMOS A PREFERÊNCIA!<br>
+                    <strong style="display:block;margin:5px 0;font-weight:900;">CONFERIR PRODUTO NA HORA DA COMPRA</strong>
                     GERADO VIA STOKOS
                 </div>
                 <script>
@@ -439,7 +440,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                                     <Download className="w-4 h-4" />
                                     {isDownloading ? 'Gerando...' : 'Baixar Recibo (Foto)'}
                                 </button>
-                                <button onClick={() => window.print()} className="w-full px-6 py-3 bg-white border border-gray-200 shadow-sm text-gray-800 font-bold rounded-xl flex items-center justify-center gap-2 hover:border-blue-300 hover:text-blue-600 transition-all active:scale-95">
+                                <button onClick={printPhysicalReceipt} className="w-full px-6 py-3 bg-white border border-gray-200 shadow-sm text-gray-800 font-bold rounded-xl flex items-center justify-center gap-2 hover:border-blue-300 hover:text-blue-600 transition-all active:scale-95">
                                     <Printer className="w-4 h-4" />
                                     Imprimir Cupom
                                 </button>
@@ -458,27 +459,27 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
 
                             <div
                                 id="digital-receipt"
-                                className="bg-white p-6 shadow-xl w-full max-w-[320px] font-mono text-[#000]"
+                                className="bg-white p-6 shadow-xl w-full max-w-[320px] font-sans text-black"
                                 style={{ minHeight: '400px' }}
                             >
-                                <div className="text-center border-b border-dashed border-gray-300 pb-4 mb-4">
-                                    <h2 className="text-lg font-black leading-none mb-1">{store?.name?.toUpperCase() || 'STOKOS ERP'}</h2>
-                                    <p className="text-[10px] font-bold">COMPROVANTE NÃO FISCAL</p>
-                                    <p className="text-[10px] mt-2">DATA: {new Date(successData.data).toLocaleString('pt-BR')}</p>
-                                    <p className="text-[10px]">DOC: {successData.comandaId.split('-')[0].toUpperCase()}</p>
-                                    <p className="text-[10px]">PGTO: {successData.pagamento || 'N/A'}</p>
-                                    <p className="text-[10px] font-black mt-1">CLIENTE: {successData.customerName?.toUpperCase() || 'CONSUMIDOR'}</p>
+                                <div className="text-center border-b border-dashed border-black pb-4 mb-4">
+                                    <h2 className="text-lg font-black leading-none mb-1 text-black">{store?.name?.toUpperCase() || 'STOKOS ERP'}</h2>
+                                    <p className="text-[10px] font-bold text-black">COMPROVANTE NÃO FISCAL</p>
+                                    <p className="text-[10px] mt-2 text-black">DATA: {new Date(successData.data).toLocaleString('pt-BR')}</p>
+                                    <p className="text-[10px] text-black">DOC: {successData.comandaId.split('-')[0].toUpperCase()}</p>
+                                    <p className="text-[10px] text-black">PGTO: {successData.pagamento || 'N/A'}</p>
+                                    <p className="text-[10px] font-black mt-1 text-black">CLIENTE: {successData.customerName?.toUpperCase() || 'CONSUMIDOR'}</p>
                                 </div>
 
-                                <table className="w-full text-left text-[11px] mb-4">
+                                <table className="w-full text-left text-[11px] mb-4 text-black">
                                     <thead>
-                                        <tr className="border-b border-dashed border-gray-300 uppercase">
-                                            <th className="py-1 font-black">Item</th>
-                                            <th className="py-1 text-center font-black">Qtd</th>
-                                            <th className="py-1 text-right font-black">Total</th>
+                                        <tr className="border-b border-dashed border-black uppercase text-black">
+                                            <th className="py-1 font-black text-black">Item</th>
+                                            <th className="py-1 text-center font-black text-black">Qtd</th>
+                                            <th className="py-1 text-right font-black text-black">Total</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-dashed divide-gray-100">
+                                    <tbody className="divide-y divide-dashed divide-black">
                                         {successData.items.map((item, idx) => (
                                             <tr key={idx}>
                                                 <td className="py-2 text-[10px] leading-tight pr-2">{item.nome}</td>
@@ -489,34 +490,34 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                                     </tbody>
                                 </table>
 
-                                <div className="border-t border-dashed border-gray-300 pt-4 text-right space-y-1">
+                                <div className="border-t border-dashed border-black pt-4 text-right space-y-1 text-black">
                                     {successData.desconto > 0 && (
-                                        <div className="text-[10px] flex justify-between">
+                                        <div className="text-[10px] flex justify-between font-black text-black">
                                             <span>Subtotal:</span>
                                             <span>R$ {successData.subtotal.toFixed(2)}</span>
                                         </div>
                                     )}
                                     {successData.desconto > 0 && (
-                                        <div className="text-[10px] flex justify-between text-gray-500">
+                                        <div className="text-[10px] flex justify-between font-black text-black">
                                             <span>Desconto:</span>
                                             <span>- R$ {successData.desconto.toFixed(2)}</span>
                                         </div>
                                     )}
                                     {successData.acrescimo > 0 && (
-                                        <div className="text-[10px] flex justify-between text-gray-500">
+                                        <div className="text-[10px] flex justify-between font-black text-black">
                                             <span>Acréscimo:</span>
                                             <span>+ R$ {successData.acrescimo.toFixed(2)}</span>
                                         </div>
                                     )}
-                                    <div className="text-base font-black flex justify-between items-end pt-2">
+                                    <div className="text-base font-black flex justify-between items-end pt-2 text-black">
                                         <span className="text-[10px] mb-1">TOTAL:</span>
                                         <span>{successData.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
                                     </div>
                                 </div>
 
-                                <div className="mt-8 pt-4 border-t border-dashed border-gray-300 text-center text-[10px] text-gray-400 uppercase">
-                                    <p className="font-black text-gray-600 mb-2">CONFERIR PRODUTO NA HORA DA COMPRA</p>
-                                    <p>Agradecemos a preferência!</p>
+                                <div className="mt-8 pt-4 border-t border-dashed border-black text-center text-[10px] text-black uppercase">
+                                    <p className="font-black text-black mb-2">CONFERIR PRODUTO NA HORA DA COMPRA</p>
+                                    <p className="font-bold">Agradecemos a preferência!</p>
                                     <p className="mt-1 font-black">Gerado via StokOS</p>
                                 </div>
                             </div>

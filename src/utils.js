@@ -49,7 +49,7 @@ export const downloadReceiptAsImage = async (innerHTML, filename) => {
         'left:50%',
         'top:50%',
         'transform:translate(-50%,-50%)',
-        'font-family:Courier New,Courier,monospace',
+        'font-family:Arial, Helvetica, sans-serif',
         'width:300px',
         'padding:20px',
         'background:white',
@@ -101,9 +101,9 @@ export const downloadReceiptAsImage = async (innerHTML, filename) => {
 export const buildReceiptHTML = ({ storeName, subtitle, date, docId, paymentMethod, items, subtotal, desconto, acrescimo, total, customerName }) => {
     const itemsHtml = items.map(item => `
         <tr>
-            <td style="padding:4px 0;text-align:left;font-size:12px;border-bottom:1px dashed #ccc;">${item.nome}</td>
-            <td style="padding:4px 0;text-align:center;font-size:12px;border-bottom:1px dashed #ccc;">${item.qtd}</td>
-            <td style="padding:4px 0;text-align:right;font-size:12px;border-bottom:1px dashed #ccc;">R$ ${item.total.toFixed(2)}</td>
+            <td style="padding:4px 0;text-align:left;font-size:12px;border-bottom:1px dashed #000;font-weight:bold;">${item.nome}</td>
+            <td style="padding:4px 0;text-align:center;font-size:12px;border-bottom:1px dashed #000;font-weight:bold;">${item.qtd}</td>
+            <td style="padding:4px 0;text-align:right;font-size:12px;border-bottom:1px dashed #000;font-weight:bold;">R$ ${item.total.toFixed(2)}</td>
         </tr>
     `).join('');
 
@@ -130,15 +130,15 @@ export const buildReceiptHTML = ({ storeName, subtitle, date, docId, paymentMeth
         </table>
         <div style="border-top:1px dashed #000;padding-top:10px;text-align:right;font-weight:bold;font-size:16px;">
             ${desconto > 0 || acrescimo > 0 ? `
-                <div style="font-size:12px;font-weight:normal;margin-bottom:2px;">Subtotal: ${formatBRL(subtotal)}</div>
-                ${desconto > 0 ? `<div style="font-size:12px;font-weight:normal;margin-bottom:2px;color:#555;">Desconto: - ${formatBRL(desconto)}</div>` : ''}
-                ${acrescimo > 0 ? `<div style="font-size:12px;font-weight:normal;margin-bottom:4px;color:#555;">Acréscimo: + ${formatBRL(acrescimo)}</div>` : ''}
+                <div style="font-size:12px;font-weight:bold;margin-bottom:2px;">Subtotal: ${formatBRL(subtotal)}</div>
+                ${desconto > 0 ? `<div style="font-size:12px;font-weight:bold;margin-bottom:2px;color:#000;">Desconto: - ${formatBRL(desconto)}</div>` : ''}
+                ${acrescimo > 0 ? `<div style="font-size:12px;font-weight:bold;margin-bottom:4px;color:#000;">Acréscimo: + ${formatBRL(acrescimo)}</div>` : ''}
             ` : ''}
             Valor Total: ${totalFormatted}
         </div>
-        <div style="text-align:center;margin-top:20px;font-size:10px;color:#555;">
+        <div style="text-align:center;margin-top:20px;font-size:11px;color:#000;font-weight:bold;">
             Agradecemos a preferência!<br>
-            <strong style="display:block;margin:5px 0;color:#000;font-size:11px;">CONFERIR PRODUTO NA HORA DA COMPRA</strong>
+            <strong style="display:block;margin:5px 0;color:#000;font-size:12px;font-weight:900;">CONFERIR PRODUTO NA HORA DA COMPRA</strong>
             Gerado via StokOS
         </div>
     `;
