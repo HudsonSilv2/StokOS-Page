@@ -115,7 +115,7 @@ const PartCard = ({ item, onEdit, onDelete }) => {
                     <button
                         onClick={(e) => {
                             e.stopPropagation();
-                            onDelete(item.id);
+                            onDelete(item);
                         }}
                         className="w-10 h-10 rounded-xl flex items-center justify-center text-gray-500 bg-white border border-gray-200 hover:text-rose-600 hover:border-rose-300 hover:shadow-md transition-all shadow-sm"
                         title="Excluir"

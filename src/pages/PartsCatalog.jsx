@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Package, ChevronDown, ChevronUp, Loader2, Plus, Settings, ShoppingCart, AlertTriangle, FileOutput } from 'lucide-react';
 import SearchBar from '../components/SearchBar';
@@ -24,7 +24,6 @@ const PartsCatalog = () => {
     const { showAlert, showConfirm } = useModal();
     const selectedModel = query.get('model') || 'Oficina Geral';
 
-    const [searchTerm, setSearchTerm] = useState('');
     const [items, setItems] = useState([]);
     const [allData, setAllData] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -36,7 +35,7 @@ const PartsCatalog = () => {
     const [editingPart, setEditingPart] = useState(null);
     const [isComandaOpen, setIsComandaOpen] = useState(false);
 
-    const fetchParts = async () => {
+    const fetchParts = useCallback(async () => {
         if (!store) return;
         setLoading(true);
         let queryBuilder = supabase.from('parts')
@@ -70,17 +69,17 @@ const PartsCatalog = () => {
             setItems(data || []);
         }
         setLoading(false);
-    };
+    }, [store, selectedModel, showAlert]);
 
     useEffect(() => {
         if (store) {
             auditLogger(AUDIT_ACTIONS.CATALOG_VIEWED, { model: selectedModel });
-            fetchParts();
+            const timer = setTimeout(() => fetchParts(), 0);
+            return () => clearTimeout(timer);
         }
-    }, [selectedModel, store]);
+    }, [selectedModel, store, fetchParts]);
 
     const handleSearch = (term) => {
-        setSearchTerm(term);
         const filtered = allData.filter(item =>
             item.nome?.toLowerCase().includes(term.toLowerCase()) ||
             item.marca?.toLowerCase().includes(term.toLowerCase()) ||
@@ -118,7 +117,11 @@ const PartsCatalog = () => {
                 if (!store) return;
                 const { error } = await supabase.from('parts').delete().eq('id', part.id).eq('store_id', store.id);
                 if (error) {
-                    showAlert('Erro ao excluir', error.message, 'error');
+                    if (error.code === '23503') {
+                        showAlert('Não é possível excluir', 'Esta peça está vinculada a históricos de serviços ou vendas. Para manter a integridade do sistema, você não pode apagá-la.', 'warning');
+                    } else {
+                        showAlert('Erro ao excluir', error.message, 'error');
+                    }
                 } else {
                     auditLogger(AUDIT_ACTIONS.PART_DELETED, { partId: part.id, name: part.nome }, user?.id, store.id);
                     fetchParts();
@@ -131,7 +134,7 @@ const PartsCatalog = () => {
 
     const handleSavePart = async (formData) => {
         if (!store) return;
-        const { id, created_at, media_estoque, suppliers, ...payload } = formData;
+        const { id: _id, created_at: _created_at, media_estoque: _media_estoque, suppliers: _suppliers, ...payload } = formData;
 
         if (editingPart) {
             const { error } = await supabase

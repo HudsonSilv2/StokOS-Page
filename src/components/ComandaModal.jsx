@@ -1,14 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { ShoppingCart, X, CheckCircle, Printer, Search, Plus, Minus, Trash2, Receipt, Users, User, Download, FileText } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { ShoppingCart, X, CheckCircle, Printer, Search, Plus, Minus, Trash2, Receipt, Users, User, Download, FileText, ArrowLeft, Save } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { supabase } from '../supabaseClient';
 import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
 import { useStore } from '../context/StoreContext';
 import { useModal } from '../context/ModalContext';
 
-const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
+const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) => {
     const { store, user, setRefreshTrigger } = useStore();
-    const { showAlert } = useModal();
+    const { showAlert, showConfirm } = useModal();
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [cart, setCart] = useState([]);
@@ -18,12 +18,67 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
     const [paymentAmounts, setPaymentAmounts] = useState({});
     const [discount, setDiscount] = useState('');
     const [increment, setIncrement] = useState('');
+    const [notes, setNotes] = useState(''); // Veículo / Placa
     const [customers, setCustomers] = useState([]);
     const [selectedCustomer, setSelectedCustomer] = useState(null);
     const [customerSearch, setCustomerSearch] = useState('');
     const [showCustomerResults, setShowCustomerResults] = useState(false);
     const [step, setStep] = useState(1);
     const [isDownloading, setIsDownloading] = useState(false);
+
+    // Load existing comanda if initialComandaId is provided
+    const loadExistingComanda = useCallback(async (id) => {
+        try {
+            // 1. Get Comanda
+            const { data: comanda, error: cErr } = await supabase
+                .from('comandas')
+                .select('*, customers(*)')
+                .eq('id', id)
+                .single();
+
+            if (cErr) throw cErr;
+
+            setNotes(comanda.notes || '');
+            if (comanda.customers) {
+                setSelectedCustomer(comanda.customers);
+                setCustomerSearch(comanda.customers.name);
+            }
+
+            // 2. Get Items
+            const { data: items, error: iErr } = await supabase
+                .from('comanda_items')
+                .select('*, parts(*)')
+                .eq('comanda_id', id);
+
+            if (iErr) throw iErr;
+
+            const loadedCart = items.map(item => ({
+                part: item.parts,
+                quantidade: item.quantidade,
+                preco_aplicado: item.preco_aplicado,
+                savedQuantity: item.quantidade // Track what was already decremented
+            }));
+
+            setCart(loadedCart);
+        } catch (err) {
+            showAlert('Erro ao carregar atendimento: ' + err.message, 'error');
+        }
+    }, [showAlert]);
+
+    // Load existing comanda if initialComandaId is provided
+    useEffect(() => {
+        if (isOpen && initialComandaId && store) {
+            loadExistingComanda(initialComandaId);
+        } else if (isOpen && !initialComandaId) {
+            // Reset for new comanda
+            setCart([]);
+            setNotes('');
+            setSelectedCustomer(null);
+            setCustomerSearch('');
+            setDiscount('');
+            setIncrement('');
+        }
+    }, [isOpen, initialComandaId, store, loadExistingComanda]);
 
     const togglePaymentMethod = (method) => {
         setPaymentMethods(prev => {
@@ -70,20 +125,21 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
         return () => clearTimeout(delayDebounceFn);
     }, [searchTerm, store]);
 
-    useEffect(() => {
-        if (isOpen && store) {
-            fetchCustomers();
-        }
-    }, [isOpen, store]);
-
-    const fetchCustomers = async () => {
+    const fetchCustomers = useCallback(async () => {
+        if (!store) return;
         const { data } = await supabase
             .from('customers')
             .select('*')
             .eq('store_id', store.id)
             .order('name', { ascending: true });
         setCustomers(data || []);
-    };
+    }, [store]);
+
+    useEffect(() => {
+        if (isOpen && store) {
+            fetchCustomers();
+        }
+    }, [isOpen, store, fetchCustomers]);
 
     if (!isOpen) return null;
 
@@ -91,7 +147,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
         setCart(prev => {
             const existing = prev.find(item => item.part.id === part.id);
             if (existing) {
-                if (existing.quantidade >= part.quantidade_estoque) {
+                if (existing.quantidade >= part.quantidade_estoque + (existing.savedQuantity || 0)) {
                     showAlert('Estoque insuficiente!', 'warning');
                     return prev;
                 }
@@ -101,7 +157,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                 showAlert('Produto sem estoque!', 'error');
                 return prev;
             }
-            return [...prev, { part, quantidade: 1, preco_aplicado: part.valor }];
+            return [...prev, { part, quantidade: 1, preco_aplicado: part.valor, savedQuantity: 0 }];
         });
     };
 
@@ -110,8 +166,8 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
             if (item.part.id === partId) {
                 const newQtd = item.quantidade + delta;
                 if (newQtd <= 0) return item;
-                if (newQtd > item.part.quantidade_estoque) {
-                    showAlert('Não há estoque suficiente para adicionar mais.', 'warning');
+                if (newQtd > item.part.quantidade_estoque + (item.savedQuantity || 0)) {
+                    showAlert('Não há estoque suficiente!', 'warning');
                     return item;
                 }
                 return { ...item, quantidade: newQtd };
@@ -124,11 +180,58 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
         setCart(prev => prev.filter(item => item.part.id !== partId));
     };
 
+    const handleCancelService = async () => {
+        if (!initialComandaId || !store) return;
+
+        showConfirm(
+            'Confirmar Cancelamento',
+            'Deseja realmente cancelar este atendimento? As peças já salvas retornarão ao estoque e este registro será excluído permanentemente.',
+            async () => {
+                setIsFinalizing(true);
+                try {
+                    // 1. Return saved stock
+                    for (const item of cart) {
+                        if (item.savedQuantity > 0) {
+                            const { data: currentPart } = await supabase
+                                .from('parts')
+                                .select('quantidade_estoque')
+                                .eq('id', item.part.id)
+                                .single();
+
+                            const newStock = (currentPart?.quantidade_estoque || 0) + item.savedQuantity;
+                            await supabase.from('parts')
+                                .update({ quantidade_estoque: newStock })
+                                .eq('id', item.part.id);
+                        }
+                    }
+
+                    // 2. Update status and clear financial total for cancellation
+                    await supabase.from('comandas')
+                        .update({
+                            status: 'cancelada',
+                            total_value: 0,
+                            notes: `[CANCELADA] ${notes || ''}`.trim()
+                        })
+                        .eq('id', initialComandaId);
+
+                    showAlert('Atendimento cancelado e estoque devolvido.', 'success');
+                    if (onSuccess) onSuccess();
+                    onClose();
+                } catch (err) {
+                    showAlert('Erro ao cancelar: ' + err.message, 'error');
+                } finally {
+                    setIsFinalizing(false);
+                }
+            },
+            null,
+            { type: 'error', confirmText: 'Confirmar Cancelamento' }
+        );
+    };
+
     const createCustomerIfNew = async () => {
         if (selectedCustomer) return selectedCustomer.id;
         if (!customerSearch.trim()) return null;
 
-        // Check if customer already exists (to prevent duplicates if user didn't click the result)
         const exactMatch = customers.find(c => c.name.toLowerCase() === customerSearch.trim().toLowerCase());
         if (exactMatch) return exactMatch.id;
 
@@ -145,7 +248,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
         return data.id;
     };
 
-    const handleCheckout = async () => {
+    const handleCheckout = async (finalStatus = 'finalizada') => {
         if (cart.length === 0 || !store) return;
         setIsFinalizing(true);
         try {
@@ -155,31 +258,60 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
             const totalValue = Math.max(0, currentTotal - numericDiscount + numericIncrement);
             const pgtosStr = paymentMethods.join(', ');
 
-            // 0. Ensure customer exists and is mandatory
+            // 0. Atomic Stock Check (Ensure all deltas are available in DB)
+            const { data: latestParts, error: stockCheckErr } = await supabase
+                .from('parts')
+                .select('id, nome, quantidade_estoque')
+                .in('id', cart.map(i => i.part.id));
+
+            if (stockCheckErr) throw new Error('Falha ao verificar estoque: ' + stockCheckErr.message);
+
+            for (const item of cart) {
+                const delta = item.quantidade - (item.savedQuantity || 0);
+                if (delta > 0) {
+                    const dbPart = latestParts.find(p => p.id === item.part.id);
+                    if (!dbPart || dbPart.quantidade_estoque < delta) {
+                        showAlert(`Estoque insuficiente para "${dbPart?.nome || 'item'}". Alguém pode ter vendido enquanto você editava.`, 'error');
+                        setIsFinalizing(false);
+                        return;
+                    }
+                }
+            }
+
+            // 0.1 Ensure customer exists
             if (!selectedCustomer && !customerSearch.trim()) {
-                showAlert('O nome do cliente é obrigatório para finalizar a venda.', 'warning');
+                showAlert('O nome do cliente é obrigatório para identificação.', 'warning');
                 setIsFinalizing(false);
                 return;
             }
             const customerId = await createCustomerIfNew();
 
-            // 1. Create Comanda
+            // 1. Upsert Comanda
+            const comandaPayload = {
+                status: finalStatus,
+                total_value: totalValue,
+                finished_at: finalStatus === 'finalizada' ? new Date().toISOString() : (initialComandaId ? undefined : null),
+                metodo_pagamento: finalStatus === 'finalizada' ? pgtosStr : 'PENDENTE',
+                store_id: store.id,
+                customer_id: customerId,
+                notes: notes
+            };
+
+            if (initialComandaId) comandaPayload.id = initialComandaId;
+
             const { data: comandaData, error: comandaErr } = await supabase
                 .from('comandas')
-                .insert([{
-                    status: 'finalizada',
-                    total_value: totalValue,
-                    finished_at: new Date().toISOString(),
-                    metodo_pagamento: pgtosStr,
-                    store_id: store.id,
-                    customer_id: customerId
-                }])
+                .upsert([comandaPayload])
                 .select()
                 .single();
 
             if (comandaErr) throw new Error(comandaErr.message);
 
-            // 2. Create Items
+            // 2. Replace Items (Delete old, insert new)
+            if (initialComandaId) {
+                await supabase.from('comanda_items').delete().eq('comanda_id', initialComandaId);
+            }
+
             const itemsToInsert = cart.map(item => ({
                 comanda_id: comandaData.id,
                 part_id: item.part.id,
@@ -191,105 +323,111 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
             const { error: itemsErr } = await supabase.from('comanda_items').insert(itemsToInsert);
             if (itemsErr) throw new Error(itemsErr.message);
 
-            // 3. Decrement Stock
+            // 3. Update Stock based on DELTA (Current - Previously Saved)
             for (const item of cart) {
-                const newStock = item.part.quantidade_estoque - item.quantidade;
-                await supabase.from('parts')
-                    .update({ quantidade_estoque: newStock })
-                    .eq('id', item.part.id)
-                    .eq('store_id', store.id);
+                const delta = item.quantidade - (item.savedQuantity || 0);
+                if (delta !== 0) {
+                    const newStock = item.part.quantidade_estoque - delta;
+                    await supabase.from('parts')
+                        .update({ quantidade_estoque: newStock })
+                        .eq('id', item.part.id)
+                        .eq('store_id', store.id);
+                }
             }
 
             const finalCustomerName = selectedCustomer ? selectedCustomer.name : (customerSearch.trim() || 'Consumidor');
 
-            // 4. Save to Notas for receipt snapshot
-            const snapshot = {
-                items: cart.map(i => ({ nome: i.part.nome, qtd: i.quantidade, preco: i.preco_aplicado, total: i.quantidade * i.preco_aplicado })),
-                subtotal: currentTotal,
-                desconto: numericDiscount,
-                acrescimo: numericIncrement,
-                total: totalValue,
-                pagamento: pgtosStr,
-                data: new Date().toISOString(),
-                storeName: store.name,
-                customerName: finalCustomerName
-            };
-            const { error: notaErr } = await supabase.from('notas').insert([{
-                comanda_id: comandaData.id,
-                conteudo_recibo: snapshot,
-                store_id: store.id,
-                customer_id: customerId
-            }]);
-            if (notaErr) throw new Error(notaErr.message);
+            // 4. Financial Records - ONLY IF FINALIZED
+            if (finalStatus === 'finalizada') {
+                // 4.1 Save to Notas for receipt snapshot
+                const snapshot = {
+                    items: cart.map(i => ({ nome: i.part.nome, qtd: i.quantidade, preco: i.preco_aplicado, total: i.quantidade * i.preco_aplicado })),
+                    subtotal: currentTotal,
+                    desconto: numericDiscount,
+                    acrescimo: numericIncrement,
+                    total: totalValue,
+                    pagamento: pgtosStr,
+                    data: new Date().toISOString(),
+                    storeName: store.name,
+                    customerName: finalCustomerName
+                };
+                const { error: notaErr } = await supabase.from('notas').insert([{
+                    comanda_id: comandaData.id,
+                    conteudo_recibo: snapshot,
+                    store_id: store.id,
+                    customer_id: customerId
+                }]);
+                if (notaErr) throw new Error(notaErr.message);
 
-            // 4.1 Save to Cash Flow for each payment method
-            if (paymentMethods.length === 1) {
-                // Single method: full amount
-                const method = paymentMethods[0].toUpperCase();
-                if (!['FIADO', 'PENDENTE'].includes(method)) {
-                    await supabase.from('cash_flow').insert([{
-                        store_id: store.id,
-                        type: 'entrada',
-                        amount: totalValue,
-                        description: `[${method}] Venda #${comandaData.id.split('-')[0].toUpperCase()} (${finalCustomerName})`
-                    }]);
-                }
-            } else {
-                // Multiple methods: use user-specified amounts
-                for (const method of paymentMethods) {
-                    const methodUpper = method.toUpperCase();
-                    if (['FIADO', 'PENDENTE'].includes(methodUpper)) continue;
-                    const amt = parseFloat(paymentAmounts[method]) || 0;
-                    if (amt > 0) {
+                // 4.2 Save to Cash Flow for each payment method
+                if (paymentMethods.length === 1) {
+                    const method = paymentMethods[0].toUpperCase();
+                    if (!['FIADO', 'PENDENTE'].includes(method)) {
                         await supabase.from('cash_flow').insert([{
                             store_id: store.id,
                             type: 'entrada',
-                            amount: amt,
-                            description: `[${methodUpper}] Venda #${comandaData.id.split('-')[0].toUpperCase()} (${finalCustomerName})`
+                            amount: totalValue,
+                            description: `[${method}] Venda #${comandaData.id.split('-')[0].toUpperCase()} (${finalCustomerName})`
                         }]);
                     }
+                } else {
+                    for (const method of paymentMethods) {
+                        const methodUpper = method.toUpperCase();
+                        if (['FIADO', 'PENDENTE'].includes(methodUpper)) continue;
+                        const amt = parseFloat(paymentAmounts[method]) || 0;
+                        if (amt > 0) {
+                            await supabase.from('cash_flow').insert([{
+                                store_id: store.id,
+                                type: 'entrada',
+                                amount: amt,
+                                description: `[${methodUpper}] Venda #${comandaData.id.split('-')[0].toUpperCase()} (${finalCustomerName})`
+                            }]);
+                        }
+                    }
                 }
+
+                // 4.3 Success Modal Data
+                // Re-fetch notaData to get the ID for successData
+                const { data: fetchedNotaData } = await supabase
+                    .from('notas')
+                    .select('id')
+                    .eq('comanda_id', comandaData.id)
+                    .single();
+
+                setSuccessData({
+                    comandaId: comandaData.id,
+                    notaId: fetchedNotaData?.id,
+                    subtotal: currentTotal,
+                    desconto: numericDiscount,
+                    acrescimo: numericIncrement,
+                    total: totalValue,
+                    items: snapshot.items,
+                    pagamento: pgtosStr,
+                    data: snapshot.data,
+                    storeName: store.name,
+                    customerName: snapshot.customerName
+                });
+
+                // Audit Log for Sale
+                auditLogger(AUDIT_ACTIONS.SALE_COMPLETED, {
+                    comandaId: comandaData.id,
+                    total: totalValue,
+                    items: cart.length
+                }, user?.id, store.id);
+
+                setStep(3); // Success Screen
+            } else {
+                // STATUS IS 'ABERTA' (Rascunho)
+                showAlert('Atendimento salvo na oficina!', 'success');
+                onClose();
             }
 
-            // 5. Audit Log
-            auditLogger(AUDIT_ACTIONS.SALE_COMPLETED, {
-                comandaId: comandaData.id,
-                total: totalValue,
-                items: cart.length
-            }, user?.id, store.id);
-
             if (setRefreshTrigger) setRefreshTrigger(prev => prev + 1);
-            setStep(3); // Sucesso
-
-            // Re-fetch notaData to get the ID for successData, if needed.
-            // Or, if the instruction implies not needing notaId in successData, remove it.
-            // For now, I'll assume notaId is still desired and fetch it.
-            const { data: fetchedNotaData } = await supabase
-                .from('notas')
-                .select('id')
-                .eq('comanda_id', comandaData.id)
-                .single();
-
-
-            setSuccessData({
-                comandaId: comandaData.id,
-                notaId: fetchedNotaData?.id, // Use fetched ID
-                subtotal: currentTotal,
-                desconto: numericDiscount,
-                acrescimo: numericIncrement,
-                total: totalValue,
-                items: snapshot.items,
-                pagamento: pgtosStr,
-                data: snapshot.data,
-                storeName: store.name,
-                customerName: snapshot.customerName
-            });
-
             if (onSuccess) onSuccess();
 
-            auditLogger(AUDIT_ACTIONS.DELETE_PART, { note: `Comanda ${comandaData.id} Finalizada` });
+            auditLogger(AUDIT_ACTIONS.DELETE_PART, { note: `Comanda ${comandaData.id} Processada status: ${finalStatus}` });
         } catch (err) {
-            showAlert('Erro ao finalizar comanda: ' + err.message, 'error');
+            showAlert('Erro ao processar: ' + err.message, 'error');
         } finally {
             setIsFinalizing(false);
         }
@@ -402,9 +540,9 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
             // Pre-capture styling to ensure clean alignment
             const originalWidth = element.style.width;
             element.style.width = '320px';
-            
-            const dataUrl = await toPng(element, { 
-                backgroundColor: '#fff', 
+
+            const dataUrl = await toPng(element, {
+                backgroundColor: '#fff',
                 pixelRatio: 3,
                 style: {
                     margin: '0',
@@ -412,9 +550,9 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                     transform: 'none'
                 }
             });
-            
+
             element.style.width = originalWidth;
-            
+
             const link = document.createElement('a');
             link.download = `recibo-${successData.comandaId.split('-')[0]}.png`;
             link.href = dataUrl;
@@ -880,21 +1018,76 @@ const ComandaModal = ({ isOpen, onClose, onSuccess }) => {
                                             </div>
                                         </div>
 
-                                        <div className="flex gap-4">
-                                            <button onClick={() => setStep(1)} className="flex-1 py-4 text-xs font-black uppercase tracking-widest text-gray-400 hover:text-gray-600 transition-colors">
-                                                Voltar / Corrigir Carrinho
-                                            </button>
-                                            <button
-                                                onClick={handleCheckout}
-                                                disabled={isFinalizing || paymentMethods.length === 0 || (paymentMethods.length >= 2 && Math.abs(paymentMethods.reduce((s, m) => s + (parseFloat(paymentAmounts[m]) || 0), 0) - Math.max(0, currentTotal - (parseFloat(discount) || 0) + (parseFloat(increment) || 0))) > 0.01)}
-                                                className="flex-[2] py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs uppercase tracking-widest shadow-lg shadow-emerald-500/20 transition-all active:scale-95 disabled:opacity-50"
-                                            >
-                                                {isFinalizing ? 'Finalizando...' : 'Concluir Venda'}
-                                            </button>
+                                        {/* Bike/Moto Identification */}
+                                        <div className="space-y-6 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-8 h-8 bg-blue-50 rounded-lg flex items-center justify-center text-blue-600">
+                                                    <FileText className="w-5 h-5" />
+                                                </div>
+                                                <div className="flex flex-col">
+                                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest leading-none mb-1">Identificação do Atendimento</span>
+                                                    <h3 className="text-sm font-black text-gray-900">Moto / Bike / Placa</h3>
+                                                </div>
+                                            </div>
+                                            <input
+                                                type="text"
+                                                placeholder="Ex: Honda CB 500 - Placa ABC-1234..."
+                                                value={notes}
+                                                onChange={(e) => setNotes(e.target.value)}
+                                                className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-500/5 text-sm font-bold transition-all"
+                                            />
                                         </div>
+
+
                                     </div>
                                 </div>
 
+                            </div>
+
+                            {/* PREMIUM NEXUS FOOTER - FIXED AT BOTTOM */}
+                            <div className="px-8 py-6 bg-white border-t border-gray-200 flex flex-col sm:flex-row items-center gap-6 shadow-[0_-4px_20px_rgba(0,0,0,0.03)] z-10">
+                                {/* secondary actions */}
+                                <div className="flex items-center gap-3 w-full sm:w-auto justify-center sm:justify-start">
+                                    <button
+                                        onClick={() => setStep(1)}
+                                        className="group flex items-center gap-2 px-4 py-2 text-[11px] font-black uppercase tracking-widest text-gray-400 hover:text-gray-900 transition-all"
+                                    >
+                                        <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-1" />
+                                        Voltar
+                                    </button>
+
+                                    {initialComandaId && (
+                                        <button
+                                            onClick={handleCancelService}
+                                            disabled={isFinalizing}
+                                            className="flex items-center gap-2 px-4 py-2 text-rose-400 hover:text-rose-600 font-black text-[11px] uppercase tracking-widest transition-all disabled:opacity-50"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                            Cancelar
+                                        </button>
+                                    )}
+                                </div>
+
+                                {/* primary actions */}
+                                <div className="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto sm:ml-auto">
+                                    <button
+                                        onClick={() => handleCheckout('aberta')}
+                                        disabled={isFinalizing || cart.length === 0}
+                                        className="group w-full sm:w-auto h-14 px-8 bg-white border-2 border-amber-500 text-amber-600 hover:bg-amber-50 font-black rounded-2xl text-xs uppercase tracking-widest transition-all active:scale-95 disabled:opacity-30 flex items-center justify-center gap-3"
+                                    >
+                                        <Save className="w-5 h-5 transition-transform group-hover:scale-110" />
+                                        {isFinalizing ? 'Processando...' : 'Manter na Oficina'}
+                                    </button>
+
+                                    <button
+                                        onClick={() => handleCheckout('finalizada')}
+                                        disabled={isFinalizing || paymentMethods.length === 0 || (paymentMethods.length >= 2 && Math.abs(paymentMethods.reduce((s, m) => s + (parseFloat(paymentAmounts[m]) || 0), 0) - Math.max(0, currentTotal - (parseFloat(discount) || 0) + (parseFloat(increment) || 0))) > 0.01)}
+                                        className="group w-full sm:w-auto h-14 px-10 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl text-xs uppercase tracking-widest transition-all active:scale-95 shadow-xl shadow-emerald-600/20 disabled:opacity-50 flex items-center justify-center gap-3"
+                                    >
+                                        <CheckCircle className="w-6 h-6 transition-transform group-hover:rotate-12" />
+                                        {isFinalizing ? 'Finalizando...' : 'Concluir Serviço'}
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     )}

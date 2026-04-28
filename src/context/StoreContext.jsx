@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 
@@ -115,5 +116,9 @@ export function StoreProvider({ children }) {
 }
 
 export function useStore() {
-    return useContext(StoreContext);
+    const context = useContext(StoreContext);
+    if (context === undefined) {
+        throw new Error('useStore must be used within a StoreProvider');
+    }
+    return context;
 }

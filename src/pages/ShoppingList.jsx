@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ShoppingBag, Search, Copy, MessageCircle, AlertCircle, Loader2, Package, RefreshCw } from 'lucide-react';
 import { supabase } from '../supabaseClient';
@@ -14,11 +14,8 @@ const ShoppingList = () => {
     const [items, setItems] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
 
-    useEffect(() => {
-        if (store) fetchLowStock();
-    }, [store]);
-
-    const fetchLowStock = async () => {
+    const fetchLowStock = useCallback(async () => {
+        if (!store) return;
         setLoading(true);
         const { data, error } = await supabase
             .from('parts')
@@ -35,7 +32,14 @@ const ShoppingList = () => {
             setItems(lowStockItems);
         }
         setLoading(false);
-    };
+    }, [store]);
+
+    useEffect(() => {
+        if (store) {
+            const timer = setTimeout(() => fetchLowStock(), 0);
+            return () => clearTimeout(timer);
+        }
+    }, [store, fetchLowStock]);
 
     const copyToClipboard = () => {
         const text = items.map(it => {

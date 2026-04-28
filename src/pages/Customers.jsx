@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, UserPlus, Search, Phone, Mail, History, Loader2, User, ChevronRight, X, Trash2, Pencil } from 'lucide-react';
 import { supabase } from '../supabaseClient';
@@ -20,11 +20,8 @@ const Customers = () => {
     const [purchaseHistory, setPurchaseHistory] = useState([]);
     const [loadingHistory, setLoadingHistory] = useState(false);
 
-    useEffect(() => {
-        if (store) fetchCustomers();
-    }, [store]);
-
-    const fetchCustomers = async () => {
+    const fetchCustomers = useCallback(async () => {
+        if (!store) return;
         setLoading(true);
         const { data, error } = await supabase
             .from('customers')
@@ -35,7 +32,14 @@ const Customers = () => {
         if (error) console.error('Erro:', error);
         else setCustomers(data || []);
         setLoading(false);
-    };
+    }, [store]);
+
+    useEffect(() => {
+        if (store) {
+            const timer = setTimeout(() => fetchCustomers(), 0);
+            return () => clearTimeout(timer);
+        }
+    }, [store, fetchCustomers]);
 
     const handleAddCustomer = async (e) => {
         e.preventDefault();

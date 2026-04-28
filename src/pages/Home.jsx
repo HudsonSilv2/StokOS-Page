@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Database, LogIn, HardDrive, PackageX, TrendingUp, Settings, ShoppingCart, Pencil, Check, X, AlertTriangle, Users, ShoppingBag, ChevronRight } from 'lucide-react';
+import { Database, LogIn, HardDrive, PackageX, TrendingUp, Settings, ShoppingCart, Pencil, Check, X, AlertTriangle, Users, ShoppingBag, ChevronRight, Activity } from 'lucide-react';
 import ModelSelectorModal from '../components/ModelSelectorModal';
 import CriticalStockModal from '../components/CriticalStockModal';
 import ComandaModal from '../components/ComandaModal';
@@ -35,10 +35,12 @@ const Home = () => {
         lowStock: 0,
         warningStock: 0,
         partsData: [],
-        caixa: { dinheiro: 0, pix: 0, cartao: 0, total: 0, inicial: 0, saidas: 0 }
+        caixa: { dinheiro: 0, pix: 0, cartao: 0, total: 0, inicial: 0, saidas: 0 },
+        openComandas: [] // Added for workshop management
     });
     const [isCriticalModalOpen, setIsCriticalModalOpen] = useState(false);
     const [refreshTrigger, setRefreshTrigger] = useState(0);
+    const [editingComandaId, setEditingComandaId] = useState(null); // To resume service
 
     const [isEditingCash, setIsEditingCash] = useState(false);
     const [tempCash, setTempCash] = useState('');
@@ -103,16 +105,24 @@ const Home = () => {
                 }
 
                 // 4. Calculate Inventory Stats
-                const { data, error } = await supabase.from('parts').select('*').eq('store_id', store.id);
+                const { data: partsData, error: partsErr } = await supabase.from('parts').select('*').eq('store_id', store.id);
+                
+                // 5. Fetch Open Comandas (Workshop management)
+                const { data: openComandasData } = await supabase
+                    .from('comandas')
+                    .select('*, customers(*)')
+                    .eq('store_id', store.id)
+                    .eq('status', 'aberta')
+                    .order('created_at', { ascending: false });
 
                 let totalItemsCount = 0;
                 let totalInventoryValue = 0;
                 let lowStockCount = 0;
                 let warningStockCount = 0;
 
-                if (data && !error) {
-                    totalItemsCount = data.length;
-                    data.forEach(item => {
+                if (partsData && !partsErr) {
+                    totalItemsCount = partsData.length;
+                    partsData.forEach(item => {
                         const val = parseFloat(item.valor) || 0;
                         const qty = parseFloat(item.quantidade_estoque) || 0;
                         const min = parseFloat(item.estoque_minimo || 1);
@@ -130,7 +140,8 @@ const Home = () => {
                         totalValue: totalInventoryValue,
                         lowStock: lowStockCount,
                         warningStock: warningStockCount,
-                        partsData: data,
+                        partsData: partsData,
+                        openComandas: openComandasData || [],
                         caixa: {
                             dinheiro: cxDinheiro,
                             pix: cxPix,
@@ -571,6 +582,84 @@ const Home = () => {
 
             </div>
 
+            {/* Workshop Status Section - PREMIUM REDESIGN */}
+            {stats.openComandas.length > 0 && (
+                <div className="w-full max-w-5xl mx-auto mt-12 animate-slide-up px-4 sm:px-0">
+                    <div className="flex items-center justify-between mb-6">
+                        <div className="flex flex-col">
+                            <div className="flex items-center gap-2 mb-1">
+                                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse-amber"></span>
+                                <span className="text-[10px] font-black text-amber-500 uppercase tracking-[0.2em] leading-none">Status em Tempo Real</span>
+                            </div>
+                            <h2 className="text-2xl font-black text-gray-900 tracking-tight">Serviços em Aberto</h2>
+                        </div>
+                        <div className="glass-card px-4 py-2 flex items-center gap-3">
+                            <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Capacidade</span>
+                            <span className="bg-amber-500 text-white text-xs font-black px-2.5 py-0.5 rounded-lg shadow-sm">
+                                {stats.openComandas.length}
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {stats.openComandas.map((comanda) => (
+                            <div 
+                                key={comanda.id}
+                                onClick={() => {
+                                    setEditingComandaId(comanda.id);
+                                    setIsComandaOpen(true);
+                                }}
+                                className="glass-card p-6 cursor-pointer group hover:bg-white/80 transition-all duration-500 relative overflow-hidden"
+                            >
+                                {/* Decorative Gradient Blur */}
+                                <div className="absolute -right-4 -top-4 w-24 h-24 bg-amber-100/30 rounded-full blur-2xl group-hover:bg-amber-200/40 transition-colors"></div>
+
+                                <div className="relative z-10">
+                                    <div className="flex justify-between items-start mb-6">
+                                        <div className="flex items-center gap-4">
+                                            <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-gray-400 group-hover:text-amber-500 group-hover:scale-110 shadow-sm border border-gray-100 transition-all duration-500">
+                                                <Activity className="w-6 h-6" />
+                                            </div>
+                                            <div className="flex flex-col">
+                                                <span className="text-[10px] font-black text-amber-500/60 uppercase tracking-widest tabular-nums mb-1">
+                                                    OS {comanda.id.slice(0, 5)}
+                                                </span>
+                                                <h3 className="text-base font-black text-gray-800 group-hover:text-gray-900 transition-colors truncate max-w-[140px]">
+                                                    {comanda.customers?.name || 'Cliente Avulso'}
+                                                </h3>
+                                            </div>
+                                        </div>
+                                        <div className="text-right">
+                                            <span className="text-lg font-black text-gray-900 block leading-none mb-1 group-hover:text-amber-600 transition-colors">
+                                                {comanda.total_value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                            </span>
+                                            <span className="text-[9px] font-black text-gray-400 uppercase tracking-tighter">Total Parcial</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-white/40 backdrop-blur-sm border border-white/60 rounded-2xl p-4 group-hover:border-amber-200/50 transition-colors">
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></div>
+                                            <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Veículo</span>
+                                        </div>
+                                        <p className="text-xs font-black text-gray-700 leading-relaxed italic">
+                                            {comanda.notes || 'Identificação não informada'}
+                                        </p>
+                                    </div>
+                                    
+                                    <div className="mt-5 flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity transform translate-y-2 group-hover:translate-y-0 duration-500">
+                                        <span className="text-[10px] font-black text-amber-600 uppercase tracking-widest flex items-center gap-2">
+                                            Editar Atendimento
+                                            <ChevronRight className="w-3 h-3" />
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
             {/* Footer Logado */}
             <div className="mt-16 w-full flex justify-center pb-4 opacity-50 hover:opacity-100 transition-opacity">
                 <div className="flex flex-col items-center">
@@ -593,7 +682,11 @@ const Home = () => {
 
             <ComandaModal
                 isOpen={isComandaOpen}
-                onClose={() => setIsComandaOpen(false)}
+                initialComandaId={editingComandaId}
+                onClose={() => {
+                    setIsComandaOpen(false);
+                    setEditingComandaId(null);
+                }}
                 onSuccess={() => setRefreshTrigger(prev => prev + 1)}
             />
 
@@ -604,12 +697,15 @@ const Home = () => {
             />
 
             <button
-                onClick={() => setIsComandaOpen(true)}
+                onClick={() => {
+                    setEditingComandaId(null);
+                    setIsComandaOpen(true);
+                }}
                 className="fixed bottom-6 right-6 md:bottom-8 md:right-8 w-16 h-16 bg-[#FF3F00] hover:bg-[#E63900] active:scale-95 text-white rounded-2xl shadow-xl shadow-[#FF3F00]/30 flex items-center justify-center transition-all z-40 group"
-                title="Ponto de Venda (Comandas)"
+                title="Novo Atendimento (Moto/Bike)"
             >
                 <ShoppingCart className="w-6 h-6 group-hover:scale-110 transition-transform" />
-                <span className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-[10px] font-black px-2 py-0.5 rounded-full border border-yellow-200">POS</span>
+                <span className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-[10px] font-black px-2 py-0.5 rounded-full border border-yellow-200">OS</span>
             </button>
         </div>
     );

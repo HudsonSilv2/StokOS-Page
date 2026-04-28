@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { useSettings } from '../context/SettingsContext';
 import { supabase } from '../supabaseClient';
-import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
 import { ChevronLeft, Settings as SettingsIcon, Package, User, ShieldAlert, FileOutput, Plus, Trash2, AlertTriangle, ShoppingBag, Download, X, Loader2, Printer, Calendar, TrendingUp, Crown, BarChart3 } from 'lucide-react';
 import { formatBRL, downloadCSV, buildReceiptHTML } from '../utils';
 import { toPng } from 'html-to-image';
@@ -13,7 +12,7 @@ const Settings = () => {
     const { store } = useStore();
     const {
         privacyMode, togglePrivacy,
-        categories, addCategory, removeCategory, addSubcategory, removeSubcategory,
+        categories, addCategory, addSubcategory, removeSubcategory,
         suppliers, addSupplier, removeSupplier,
         motorcycleModels, addMotorcycleModel, removeMotorcycleModel,
         brands, addBrand, removeBrand

@@ -20,32 +20,35 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
     });
 
     useEffect(() => {
-        if (initialData) {
-            setFormData({
-                ...initialData,
-                subcategoria: initialData.subcategoria || '',
-                nome: initialData.nome || '',
-                marca: initialData.marca || '',
-                fornecedor_id: initialData.fornecedor_id || '',
-                modelos_compativeis: initialData.modelos_compativeis || [],
-                estoque_minimo: initialData.estoque_minimo || '',
-                estoque_maximo: initialData.estoque_maximo || ''
-            });
-        } else {
-            setFormData({
-                categoria: '',
-                subcategoria: '',
-                nome: '',
-                marca: '',
-                fornecedor_id: '',
-                modelos_compativeis: [],
-                valor: '',
-                quantidade_estoque: '',
-                estoque_minimo: '',
-                estoque_maximo: '',
-                identificacao_ano: ''
-            });
-        }
+        const timer = setTimeout(() => {
+            if (initialData) {
+                setFormData({
+                    ...initialData,
+                    subcategoria: initialData.subcategoria || '',
+                    nome: initialData.nome || '',
+                    marca: initialData.marca || '',
+                    fornecedor_id: initialData.fornecedor_id || '',
+                    modelos_compativeis: initialData.modelos_compativeis || [],
+                    estoque_minimo: initialData.estoque_minimo || '',
+                    estoque_maximo: initialData.estoque_maximo || ''
+                });
+            } else {
+                setFormData({
+                    categoria: '',
+                    subcategoria: '',
+                    nome: '',
+                    marca: '',
+                    fornecedor_id: '',
+                    modelos_compativeis: [],
+                    valor: '',
+                    quantidade_estoque: '',
+                    estoque_minimo: '',
+                    estoque_maximo: '',
+                    identificacao_ano: ''
+                });
+            }
+        }, 0);
+        return () => clearTimeout(timer);
     }, [initialData, isOpen]);
 
     if (!isOpen) return null;

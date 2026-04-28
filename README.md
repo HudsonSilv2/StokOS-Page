@@ -2,7 +2,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Status-Pronto_para_Produção-emerald?style=for-the-badge" alt="Status">
-  <img src="https://img.shields.io/badge/Versão-4.1.0-blue?style=for-the-badge" alt="Versão">
+  <img src="https://img.shields.io/badge/Versão-4.1.4-blue?style=for-the-badge" alt="Versão">
   <img src="https://img.shields.io/badge/Stack-React_|_Tailwind_|_Supabase-purple?style=for-the-badge" alt="Stack">
   <img src="https://img.shields.io/badge/UX-Mobile_First-orange?style=for-the-badge" alt="UX">
 </p>
@@ -14,13 +14,16 @@ O **StokOS** é uma plataforma distribuída de PDV e Gestão de Estoque, desenha
 ## 🏗️ Visão Arquitetural
 
 ### 🏛️ Contexto no Modelo OSI
+
 Para entender onde o StokOS opera na rede:
+
 - **Camada 7 (Aplicação):** Interface de usuário (React) e chamadas REST/GraphQL via Supabase client.
 - **Camada 6 (Apresentação):** Formatação de dados no frontend (BRL, JSONB) e serialização via Axios/Fetch.
 - **Camada 5 (Sessão):** Gerenciada pelo Supabase Auth (JWT) e WebSockets para tempo real (Realtime).
 - **Camada 4 (Transporte):** Comunicação via HTTPS (TLS/SSL) garantindo segurança fim-a-fim.
 
 ### 🌐 Fluxo de Dados (Mermaid)
+
 ```mermaid
 graph TD
     User((Usuário Mobile)) -->|Interaction| React[Frontend React + Tailwind]
@@ -30,6 +33,41 @@ graph TD
     DB -->|Realtime Update| React
     React -->|Offline/Local| Storage[HTML5 LocalStorage]
 ```
+
+---
+
+## 🚀 Workshop Flow 2.0 & Nexus UI (v4.1.4)
+
+A versão 4.1.4 introduz o conceito de **Workshop Flow**, focado na resiliência de estoque e agilidade operacional para oficinas mecânicas e setores de alta rotatividade.
+
+### 🛡️ Engenharia de Confiabilidade (Reliability)
+
+#### 1. Validação Atômica de Estoque
+
+O sistema agora realiza uma verificação de "Delta" tripla antes de concluir qualquer venda:
+
+- **Local:** O frontend calcula o consumo pretendido.
+- **Fetch:** Verifica o estado real do DB no milissegundo zero da transação.
+- **Update:** Só processa a baixa se o estoque atual comportar o delta solicitado.
+- **Vantagem:** Previne o "overselling" (venda de item que acabou de ser vendido em outro terminal).
+
+#### 2. Ciclo de Vida de Atendimento (Comanda)
+
+As comandas agora seguem um diagrama de estados rigoroso para garantir a integridade financeira:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Aberta: Atendimento Iniciado
+    Aberta --> Aberta: Salvo como Rascunho (Manter na Oficina)
+    Aberta --> Finalizada: Pagamento Concluído (Entra no Financeiro)
+    Aberta --> Cancelada: Serviço Rejeitado (Estorno de Estoque)
+    Finalizada --> [*]
+    Cancelada --> [*]
+```
+
+#### 3. Estorno Inteligente de Estoque
+
+Ao cancelar uma comanda no status `Aberta`, o sistema identifica automaticamente quais peças haviam sido "reservadas" e as devolve ao estoque global, disparando logs de auditoria específicos para a reversão.
 
 ---
 
@@ -78,94 +116,50 @@ erDiagram
 
 ---
 
-## 🛒 Fluxos de Processo
+## 🛒 Fluxos de Processo (Nexus Edition)
 
-### 🔄 Venda e Baixa Automática
+### 🔄 Split Payment & Finalização
+
 ```mermaid
 sequenceDiagram
     participant U as Usuário
-    participant F as Frontend (React)
+    participant F as Frontend (Nexus UI)
     participant S as Supabase (Backend)
-    participant D as Database (PostgreSQL)
+    participant D as Database (Postgres)
 
-    U->>F: Adiciona Itens ao Checkout
-    F->>F: Valida soma de pagamentos
-    U->>F: Clica em "Concluir Venda"
-    F->>S: Envia Transação (Comanda + CashFlow)
-    S->>D: Insert Comanda & Itens
-    S->>D: Update Estoque em 'parts'
-    S->>D: Insert log em 'audit_logs'
-    D-->>F: Sucesso / Confirmação
-    F->>U: Exibe "Venda Finalizada" + Recibo
+    U->>F: Define Pagamento (PIX + Crédito + etc)
+    F->>F: Valida soma de pagamentos vs Total
+    U->>F: Clica em "Concluir Serviço"
+    F->>S: Request Atômico (Status: Finalizada)
+    S->>D: Update Estoque + Create Cash_Flow
+    D-->>F: Confirmação de Integridade
+    F->>U: Exibe Recibo & Dashboard Atualizado
 ```
 
 ---
 
 ## 🛠️ Ferramentas & Camadas de Tecnologia
 
-### 💎 Frontend
-- **React 18 & Vite:** Core do SPA para velocidade extrema.
-- **Tailwind CSS v4:** Design system utility-first e mobile-first.
-- **Lucide-React:** Ícones modernos e leves.
-- **html-to-image:** Renderização de DOM para Imagem (PNG Receipts).
+### 💎 Nexus UI Architecture
 
-### ⚡ Backend & Infrastrutura
-- **Supabase:** Plataforma de Backend-as-a-Service (BaaS).
-- **PostgreSQL:** Banco de dados relacional robusto.
-- **PostgREST:** Exposição automática de tabelas via API RESTful.
-- **GoTrue:** Serviço de autenticação JWT integrado.
+- **Rodapé Fixo (Fixed Footer):** Barra de ações persistente no PDV para maior agilidade (Symmetry & Precision).
+- **Tailwind CSS v4:** Design system otimizado para performance mobile.
+- **Glassmorphism:** Uso de transparências e borrões (`backdrop-blur`) para interfaces modernas.
+- **Mapeamento de Cores:** `emerald` para finalização, `amber` para rascunhos, `rose` para cancelamentos.
 
-### 🧹 Qualidade & Manutenção
-- **Audit Logging:** Sistema próprio de rastreabilidade para cada alteração de estoque.
-- **Utils Layer:** Módulo `src/utils.js` para centralização de lógica financeira (DRY).
+### 🧹 Qualidade & Auditoria
+
+- **Audit Logging:** Rastreabilidade total de quem cancelou, quando e qual foi o impacto no estoque.
+- **Integridade Financeira:** O Dashboard (Home) agora ignora rascunhos, apresentando apenas o lucro real de vendas `finalizadas`.
 
 ---
 
 ## 📖 Guia do Usuário (TL;DR)
 
-1. **PDV Express**: Adicionar peças -> Checkout -> Definir Valores de Pagamento -> Finalizar.
-2. **Consultoria Analítica**: Vá em **Configurações > Finanças** para ver Ticket Médio e Rankings.
-3. **Gestão de Reposição**: Use a **Aba Estoque** para identificar rapidamente o que está acabando.
-
----
-## 📸 Preview do Sistema
-
-<p align="center">
-  <em>Interface moderna, responsiva e otimizada para operações de estoque e vendas em tempo real.</em>
-</p>
+1. **Atendimento Continuado**: Inicie uma comanda e use "Manter na Oficina" para salvar o progresso.
+2. **Finalização Segura**: O sistema bloqueia a finalização se o pagamento não bater com o total ou se o estoque zerar durante a edição.
+3. **Dashboard Premium**: Acompanhe o fluxo de caixa diário baseado apenas em serviços concluídos.
 
 ---
 
-### 🖥️ Dashboard & Gestão
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/abb63db3-056f-4dc1-90e5-b012f03bb04e" alt="estoque" width="70%" />
-</p>
-
----
-
-### 🛒 Fluxo de Venda (PDV)
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/4466fee2-9d9f-4fb2-88d4-a858cebc6674" alt="carrinho" width="32%" />
-  <img src="https://github.com/user-attachments/assets/d719b669-20cc-446c-9bb3-ff478879695d" alt="carrinho-pagamento" width="32%" />
-  <img src="https://github.com/user-attachments/assets/a5a2f50e-f164-4e12-ae03-59e9ab823fdb" alt="carrinho-finalizado-nota" width="32%" />
-</p>
-
----
-
-### 📱 Experiência Mobile
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/c3fb59f8-e10d-4cb2-b0a1-097ca103e28f" alt="dashboard-mobile" width="23%" />
-  <img src="https://github.com/user-attachments/assets/048be451-7c7d-412f-a181-8f8fcda345bd" alt="modelos" width="23%" />
-  <img src="https://github.com/user-attachments/assets/da548adc-ee59-4a38-9b47-afa0927c3432" alt="catalogo" width="23%" />
-  <img src="https://github.com/user-attachments/assets/b8a70792-3418-4d3e-ba95-51dce81f79ae" alt="comanda" width="23%" />
-</p>
-
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/0ce37b18-0ddf-41d8-86d6-270b8a10ef3c" alt="comanda-pagamento" width="23%" />
-  <img src="https://github.com/user-attachments/assets/ad5a1218-911b-404e-8d34-ba1ec0928057" alt="comanda-finalizacao" width="23%" />
-  <img src="https://github.com/user-attachments/assets/4c2f8017-5714-416b-a0ea-83ca3d6a1542" alt="configuracoes" width="23%" />
-</p>
-
----
-
-© 2026 StokOS ERP - Engenharia e Performance.
+© 2026 StokOS ERP - Engenharia de Alta Performance.
