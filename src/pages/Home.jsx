@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Database, LogIn, HardDrive, PackageX, TrendingUp, Settings, ShoppingCart, Pencil, Check, X, AlertTriangle, Users, ShoppingBag, ChevronRight, Activity } from 'lucide-react';
 import ModelSelectorModal from '../components/ModelSelectorModal';
@@ -106,7 +107,7 @@ const Home = () => {
 
                 // 4. Calculate Inventory Stats
                 const { data: partsData, error: partsErr } = await supabase.from('parts').select('*').eq('store_id', store.id);
-                
+
                 // 5. Fetch Open Comandas (Workshop management)
                 const { data: openComandasData } = await supabase
                     .from('comandas')
@@ -368,8 +369,18 @@ const Home = () => {
                     </div>
                 </div>
                 <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 border-gray-100 pt-3 sm:pt-0">
-                    <button onClick={() => navigate('/settings')} title="Configurações do Sistema" className="flex items-center gap-2 pr-4 sm:pr-0 sm:p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors group">
-                        <Settings className="w-5 h-5 group-hover:rotate-90 transition-transform duration-500" />
+                    <button
+                        onClick={() => navigate('/settings')}
+                        title="Configurações do Sistema"
+                        className="flex items-center gap-2 p-2.5 text-gray-500 hover:text-blue-600 bg-white/80 backdrop-blur-md border border-gray-100 hover:border-blue-200 rounded-2xl transition-all duration-300 group shadow-sm hover:shadow-lg hover:shadow-blue-500/10"
+                    >
+                        <motion.div
+                            whileHover={{ rotate: 180, scale: 1.2 }}
+                            transition={{ type: "spring", stiffness: 260, damping: 20 }}
+                            className="flex items-center justify-center"
+                        >
+                            <Settings className="w-5 h-5" />
+                        </motion.div>
                         <span className="text-[10px] font-bold uppercase tracking-widest sm:hidden">Ajustes</span>
                     </button>
                     <button onClick={handleLogout} className="text-[11px] font-black bg-white border border-gray-200 shadow-sm px-6 py-2 rounded-xl text-gray-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-all flex items-center gap-2 active:scale-95 uppercase tracking-widest">
@@ -600,10 +611,10 @@ const Home = () => {
                             </span>
                         </div>
                     </div>
-                    
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                         {stats.openComandas.map((comanda) => (
-                            <div 
+                            <div
                                 key={comanda.id}
                                 onClick={() => {
                                     setEditingComandaId(comanda.id);
@@ -646,7 +657,7 @@ const Home = () => {
                                             {comanda.notes || 'Identificação não informada'}
                                         </p>
                                     </div>
-                                    
+
                                     <div className="mt-5 flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity transform translate-y-2 group-hover:translate-y-0 duration-500">
                                         <span className="text-[10px] font-black text-amber-600 uppercase tracking-widest flex items-center gap-2">
                                             Editar Atendimento

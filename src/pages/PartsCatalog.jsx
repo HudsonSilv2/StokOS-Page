@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Package, ChevronDown, ChevronUp, Loader2, Plus, Settings, ShoppingCart, AlertTriangle, FileOutput } from 'lucide-react';
 import SearchBar from '../components/SearchBar';
@@ -199,11 +200,16 @@ const PartsCatalog = () => {
             <div className="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm flex items-center justify-between">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex-1 relative">
                     <button
-                        className="absolute right-4 sm:right-6 lg:right-8 top-5 p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+                        className="absolute right-4 sm:right-6 lg:right-8 top-5 p-2.5 text-gray-400 hover:text-blue-600 bg-white/80 backdrop-blur-md border border-gray-100 hover:border-blue-200 rounded-2xl transition-all duration-300 shadow-sm hover:shadow-lg hover:shadow-blue-500/10 group"
                         title="Configurações do Sistema"
                         onClick={() => navigate('/settings')}
                     >
-                        <Settings className="w-5 h-5" />
+                        <motion.div
+                            whileHover={{ rotate: 180, scale: 1.2 }}
+                            transition={{ type: "spring", stiffness: 260, damping: 20 }}
+                        >
+                            <Settings className="w-5 h-5" />
+                        </motion.div>
                     </button>
 
                     <button
