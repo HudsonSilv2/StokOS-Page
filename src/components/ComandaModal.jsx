@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ShoppingCart, X, CheckCircle, Printer, Search, Plus, Minus, Trash2, Receipt, Users, User, Download, FileText, ArrowLeft, Save } from 'lucide-react';
+import { ShoppingCart, X, CheckCircle, Printer, Search, Plus, Minus, Trash2, Receipt, Users, User, Download, FileText, ArrowLeft, Save, Wrench } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { supabase } from '../supabaseClient';
 import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
 import { useStore } from '../context/StoreContext';
 import { useModal } from '../context/ModalContext';
+import { useSettings } from '../context/SettingsContext';
 
 const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) => {
     const { store, user, setRefreshTrigger } = useStore();
     const { showAlert, showConfirm } = useModal();
+    const { services } = useSettings();
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [cart, setCart] = useState([]);
@@ -47,13 +49,15 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
             // 2. Get Items
             const { data: items, error: iErr } = await supabase
                 .from('comanda_items')
-                .select('*, parts(*)')
+                .select('*, parts(*), services(*)')
                 .eq('comanda_id', id);
 
             if (iErr) throw iErr;
 
             const loadedCart = items.map(item => ({
                 part: item.parts,
+                service: item.services,
+                type: item.service_id ? 'service' : 'part',
                 quantidade: item.quantidade,
                 preco_aplicado: item.preco_aplicado,
                 savedQuantity: item.quantidade // Track what was already decremented
@@ -145,39 +149,57 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
 
     const handleAddToCart = (part) => {
         setCart(prev => {
-            const existing = prev.find(item => item.part.id === part.id);
+            const existing = prev.find(item => item.type === 'part' && item.part?.id === part.id);
             if (existing) {
                 if (existing.quantidade >= part.quantidade_estoque + (existing.savedQuantity || 0)) {
                     showAlert('Estoque insuficiente!', 'warning');
                     return prev;
                 }
-                return prev.map(item => item.part.id === part.id ? { ...item, quantidade: item.quantidade + 1 } : item);
+                return prev.map(item => (item.type === 'part' && item.part?.id === part.id) ? { ...item, quantidade: item.quantidade + 1 } : item);
             }
             if (part.quantidade_estoque <= 0) {
                 showAlert('Produto sem estoque!', 'error');
                 return prev;
             }
-            return [...prev, { part, quantidade: 1, preco_aplicado: part.valor, savedQuantity: 0 }];
+            return [...prev, { part, type: 'part', quantidade: 1, preco_aplicado: part.valor, savedQuantity: 0 }];
         });
     };
 
-    const handleUpdateQuantity = (partId, delta) => {
+    const handleAddServiceToCart = (service) => {
+        setCart(prev => {
+            const existing = prev.find(item => item.type === 'service' && item.service?.id === service.id);
+            if (existing) {
+                return prev.map(item => (item.type === 'service' && item.service?.id === service.id) ? { ...item, quantidade: item.quantidade + 1 } : item);
+            }
+            return [...prev, { service, type: 'service', quantidade: 1, preco_aplicado: service.base_price, savedQuantity: 0 }];
+        });
+    };
+
+    const handleUpdateQuantity = (itemId, delta, type = 'part') => {
         setCart(prev => prev.map(item => {
-            if (item.part.id === partId) {
+            const isMatch = type === 'part' ? (item.part?.id === itemId) : (item.service?.id === itemId);
+            if (isMatch && item.type === type) {
                 const newQtd = item.quantidade + delta;
                 if (newQtd <= 0) return item;
-                if (newQtd > item.part.quantidade_estoque + (item.savedQuantity || 0)) {
-                    showAlert('Não há estoque suficiente!', 'warning');
-                    return item;
+
+                if (type === 'part') {
+                    if (newQtd > item.part.quantidade_estoque + (item.savedQuantity || 0)) {
+                        showAlert('Não há estoque suficiente!', 'warning');
+                        return item;
+                    }
                 }
+
                 return { ...item, quantidade: newQtd };
             }
             return item;
         }));
     };
 
-    const handleRemoveFromCart = (partId) => {
-        setCart(prev => prev.filter(item => item.part.id !== partId));
+    const handleRemoveFromCart = (itemId, type = 'part') => {
+        setCart(prev => prev.filter(item => {
+            if (item.type !== type) return true;
+            return type === 'part' ? item.part?.id !== itemId : item.service?.id !== itemId;
+        }));
     };
 
     const handleCancelService = async () => {
@@ -191,7 +213,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
                 try {
                     // 1. Return saved stock
                     for (const item of cart) {
-                        if (item.savedQuantity > 0) {
+                        if (item.type === 'part' && item.savedQuantity > 0) {
                             const { data: currentPart } = await supabase
                                 .from('parts')
                                 .select('quantidade_estoque')
@@ -258,22 +280,25 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
             const totalValue = Math.max(0, currentTotal - numericDiscount + numericIncrement);
             const pgtosStr = paymentMethods.join(', ');
 
-            // 0. Atomic Stock Check (Ensure all deltas are available in DB)
-            const { data: latestParts, error: stockCheckErr } = await supabase
-                .from('parts')
-                .select('id, nome, quantidade_estoque')
-                .in('id', cart.map(i => i.part.id));
+            // 0. Atomic Stock Check (Only for parts)
+            const partsInCart = cart.filter(i => i.type === 'part');
+            if (partsInCart.length > 0) {
+                const { data: latestParts, error: stockCheckErr } = await supabase
+                    .from('parts')
+                    .select('id, nome, quantidade_estoque')
+                    .in('id', partsInCart.map(i => i.part.id));
 
-            if (stockCheckErr) throw new Error('Falha ao verificar estoque: ' + stockCheckErr.message);
+                if (stockCheckErr) throw new Error('Falha ao verificar estoque: ' + stockCheckErr.message);
 
-            for (const item of cart) {
-                const delta = item.quantidade - (item.savedQuantity || 0);
-                if (delta > 0) {
-                    const dbPart = latestParts.find(p => p.id === item.part.id);
-                    if (!dbPart || dbPart.quantidade_estoque < delta) {
-                        showAlert(`Estoque insuficiente para "${dbPart?.nome || 'item'}". Alguém pode ter vendido enquanto você editava.`, 'error');
-                        setIsFinalizing(false);
-                        return;
+                for (const item of partsInCart) {
+                    const delta = item.quantidade - (item.savedQuantity || 0);
+                    if (delta > 0) {
+                        const dbPart = latestParts.find(p => p.id === item.part.id);
+                        if (!dbPart || dbPart.quantidade_estoque < delta) {
+                            showAlert(`Estoque insuficiente para "${dbPart?.nome || 'item'}". Alguém pode ter vendido enquanto você editava.`, 'error');
+                            setIsFinalizing(false);
+                            return;
+                        }
                     }
                 }
             }
@@ -314,7 +339,8 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
 
             const itemsToInsert = cart.map(item => ({
                 comanda_id: comandaData.id,
-                part_id: item.part.id,
+                part_id: item.type === 'part' ? item.part.id : null,
+                service_id: item.type === 'service' ? item.service.id : null,
                 quantidade: item.quantidade,
                 preco_aplicado: item.preco_aplicado,
                 store_id: store.id
@@ -323,11 +349,18 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
             const { error: itemsErr } = await supabase.from('comanda_items').insert(itemsToInsert);
             if (itemsErr) throw new Error(itemsErr.message);
 
-            // 3. Update Stock based on DELTA (Current - Previously Saved)
+            // 3. Update Stock based on DELTA (Only for parts)
             for (const item of cart) {
+                if (item.type !== 'part') continue;
                 const delta = item.quantidade - (item.savedQuantity || 0);
                 if (delta !== 0) {
-                    const newStock = item.part.quantidade_estoque - delta;
+                    const { data: currentPart } = await supabase
+                        .from('parts')
+                        .select('quantidade_estoque')
+                        .eq('id', item.part.id)
+                        .single();
+
+                    const newStock = (currentPart?.quantidade_estoque || 0) - delta;
                     await supabase.from('parts')
                         .update({ quantidade_estoque: newStock })
                         .eq('id', item.part.id)
@@ -341,7 +374,12 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
             if (finalStatus === 'finalizada') {
                 // 4.1 Save to Notas for receipt snapshot
                 const snapshot = {
-                    items: cart.map(i => ({ nome: i.part.nome, qtd: i.quantidade, preco: i.preco_aplicado, total: i.quantidade * i.preco_aplicado })),
+                    items: cart.map(i => ({
+                        nome: i.type === 'part' ? i.part.nome : i.service.name,
+                        qtd: i.quantidade,
+                        preco: i.preco_aplicado,
+                        total: i.quantidade * i.preco_aplicado
+                    })),
                     subtotal: currentTotal,
                     desconto: numericDiscount,
                     acrescimo: numericIncrement,
@@ -724,8 +762,51 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
                             </div>
 
                             <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-                                {/* Search Results */}
+                                {/* Search Results & Services */}
                                 <div className="flex-1 overflow-y-auto p-4 border-r border-gray-100">
+                                    
+                                    {/* Services Widget */}
+                                    <div className="mb-8">
+                                        <div className="flex items-center gap-2 mb-4">
+                                            <div className="p-1.5 bg-orange-50 rounded-lg">
+                                                <Wrench className="w-4 h-4 text-orange-600" />
+                                            </div>
+                                            <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Mão de Obra / Serviços</h3>
+                                        </div>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            {services.length === 0 ? (
+                                                <div className="col-span-full py-4 text-center border-2 border-dashed border-gray-100 rounded-2xl">
+                                                    <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest italic">Nenhum serviço cadastrado</p>
+                                                </div>
+                                            ) : (
+                                                services.map(service => (
+                                                    <button
+                                                        key={service.id}
+                                                        onClick={() => handleAddServiceToCart(service)}
+                                                        className="px-4 py-3 bg-white border border-gray-200 rounded-xl text-[11px] font-bold text-gray-700 hover:border-orange-500 hover:shadow-lg hover:shadow-orange-500/5 transition-all flex items-center justify-between active:scale-95 group shadow-sm"
+                                                    >
+                                                        <div className="flex flex-col items-start">
+                                                            <span className="text-gray-900 font-black uppercase">{service.name}</span>
+                                                            <span className="text-[9px] text-gray-400 uppercase tracking-tighter">Serviço de Oficina</span>
+                                                        </div>
+                                                        <div className="flex items-center gap-3">
+                                                            <span className="text-orange-600 font-black">R$ {parseFloat(service.base_price).toFixed(2)}</span>
+                                                            <Plus className="w-3 h-3 text-gray-300 group-hover:text-orange-500 transition-colors" />
+                                                        </div>
+                                                    </button>
+                                                ))
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* Products Divider */}
+                                    <div className="flex items-center gap-2 mb-4 pt-4 border-t border-gray-100">
+                                        <div className="p-1.5 bg-blue-50 rounded-lg">
+                                            <ShoppingCart className="w-4 h-4 text-blue-600" />
+                                        </div>
+                                        <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Peças e Produtos</h3>
+                                    </div>
+
                                     {searchTerm.trim().length < 2 ? (
                                         <div className="flex flex-col items-center justify-center h-full opacity-40">
                                             <Search className="w-12 h-12 mb-2" />
@@ -773,22 +854,31 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
                                                 <p className="text-[10px] font-bold">Vazio</p>
                                             </div>
                                         ) : (
-                                            cart.map(item => (
-                                                <div key={item.part.id} className="flex flex-col gap-1 p-2 bg-slate-50 border border-gray-100 rounded-lg group">
-                                                    <div className="flex justify-between items-start gap-2">
-                                                        <span className="text-[11px] font-black text-gray-800 leading-tight flex-1">{item.part.nome}</span>
-                                                        <button onClick={() => handleRemoveFromCart(item.part.id)} className="text-gray-300 hover:text-red-500"><X className="w-3 h-3" /></button>
-                                                    </div>
-                                                    <div className="flex justify-between items-center">
-                                                        <div className="flex items-center gap-2">
-                                                            <button onClick={() => handleUpdateQuantity(item.part.id, -1)} className="w-5 h-5 bg-white border border-gray-200 rounded flex items-center justify-center text-[10px] hover:bg-gray-50"><Minus className="w-2 h-2" /></button>
-                                                            <span className="text-xs font-black text-gray-600 w-4 text-center">{item.quantidade}</span>
-                                                            <button onClick={() => handleUpdateQuantity(item.part.id, 1)} className="w-5 h-5 bg-white border border-gray-200 rounded flex items-center justify-center text-[10px] hover:bg-gray-50"><Plus className="w-2 h-2" /></button>
+                                            cart.map((item, idx) => {
+                                                const isPart = item.type === 'part';
+                                                const itemId = isPart ? item.part.id : item.service.id;
+                                                const name = isPart ? item.part.nome : item.service.name;
+                                                
+                                                return (
+                                                    <div key={`${item.type}-${itemId}-${idx}`} className="flex flex-col gap-1 p-2 bg-slate-50 border border-gray-100 rounded-lg group">
+                                                        <div className="flex justify-between items-start gap-2">
+                                                            <span className="text-[11px] font-black text-gray-800 leading-tight flex-1 flex items-center gap-1.5">
+                                                                {!isPart && <Wrench className="w-2.5 h-2.5 text-orange-500" />}
+                                                                {name.toUpperCase()}
+                                                            </span>
+                                                            <button onClick={() => handleRemoveFromCart(itemId, item.type)} className="text-gray-300 hover:text-red-500 transition-colors"><X className="w-3 h-3" /></button>
                                                         </div>
-                                                        <span className="text-xs font-black text-blue-600">R$ {(item.preco_aplicado * item.quantidade).toFixed(2)}</span>
+                                                        <div className="flex justify-between items-center mt-1">
+                                                            <div className="flex items-center gap-2">
+                                                                <button onClick={() => handleUpdateQuantity(itemId, -1, item.type)} className="w-5 h-5 bg-white border border-gray-200 rounded flex items-center justify-center text-[10px] hover:bg-gray-50 transition-colors"><Minus className="w-2 h-2" /></button>
+                                                                <span className="text-xs font-black text-gray-600 w-4 text-center">{item.quantidade}</span>
+                                                                <button onClick={() => handleUpdateQuantity(itemId, 1, item.type)} className="w-5 h-5 bg-white border border-gray-200 rounded flex items-center justify-center text-[10px] hover:bg-gray-50 transition-colors"><Plus className="w-2 h-2" /></button>
+                                                            </div>
+                                                            <span className="text-xs font-black text-blue-600">R$ {(item.preco_aplicado * item.quantidade).toFixed(2)}</span>
+                                                        </div>
                                                     </div>
-                                                </div>
-                                            ))
+                                                );
+                                            })
                                         )}
                                     </div>
                                     <div className="p-4 border-t border-gray-100 bg-gray-50/80">

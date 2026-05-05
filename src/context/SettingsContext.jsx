@@ -35,6 +35,7 @@ export function SettingsProvider({ children }) {
     const [suppliers, setSuppliers] = useState([]);
     const [motorcycleModels, setMotorcycleModels] = useState([]);
     const [brands, setBrands] = useState([]);
+    const [services, setServices] = useState([]);
 
     useEffect(() => {
         if (!store) return;
@@ -43,16 +44,19 @@ export function SettingsProvider({ children }) {
             const [
                 { data: supData, error: supErr },
                 { data: modData, error: modErr },
-                { data: brandData, error: brandErr }
+                { data: brandData, error: brandErr },
+                { data: serData, error: serErr }
             ] = await Promise.all([
                 supabase.from('suppliers').select('*').eq('store_id', store.id).order('name'),
                 supabase.from('motorcycle_models').select('*').eq('store_id', store.id).order('name'),
-                supabase.from('marcas').select('*').eq('store_id', store.id).order('name')
+                supabase.from('marcas').select('*').eq('store_id', store.id).order('name'),
+                supabase.from('services').select('*').eq('store_id', store.id).order('name')
             ]);
 
             if (supData && !supErr) setSuppliers(supData);
             if (modData && !modErr) setMotorcycleModels(modData);
             if (brandData && !brandErr) setBrands(brandData);
+            if (serData && !serErr) setServices(serData);
         };
         fetchRelations();
     }, [store]);
@@ -131,13 +135,41 @@ export function SettingsProvider({ children }) {
         if (!error) setBrands(prev => prev.filter(s => s.id !== id));
     };
 
+    const addService = async (name, basePrice) => {
+        if (!store) return;
+        const upperName = name.toUpperCase();
+        const price = Math.max(0, basePrice);
+        const { data, error } = await supabase.from('services').insert([{ name: upperName, base_price: price, store_id: store.id }]).select();
+        if (data && !error) setServices(prev => [...prev, data[0]].sort((a, b) => a.name.localeCompare(b.name)));
+        return { data, error };
+    };
+
+    const removeService = async (id) => {
+        const { error } = await supabase.from('services').delete().eq('id', id);
+        if (!error) setServices(prev => prev.filter(s => s.id !== id));
+        return { error };
+    };
+
+    const updateService = async (id, updates) => {
+        const finalUpdates = { ...updates };
+        if (finalUpdates.name) finalUpdates.name = finalUpdates.name.toUpperCase();
+        if (finalUpdates.base_price !== undefined) finalUpdates.base_price = Math.max(0, finalUpdates.base_price);
+
+        const { data, error } = await supabase.from('services').update(finalUpdates).eq('id', id).select();
+        if (data && !error) {
+            setServices(prev => prev.map(s => s.id === id ? data[0] : s).sort((a, b) => a.name.localeCompare(b.name)));
+        }
+        return { data, error };
+    };
+
     return (
         <SettingsContext.Provider value={{
             privacyMode, togglePrivacy,
             categories, addCategory, removeCategory, addSubcategory, removeSubcategory,
             suppliers, addSupplier, removeSupplier,
             motorcycleModels, addMotorcycleModel, removeMotorcycleModel,
-            brands, addBrand, removeBrand
+            brands, addBrand, removeBrand,
+            services, addService, removeService, updateService
         }}>
             {children}
         </SettingsContext.Provider>
