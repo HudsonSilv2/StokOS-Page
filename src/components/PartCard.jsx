@@ -157,5 +157,3 @@ const PartCard = ({ item, onEdit, onDelete }) => {
 };
 
 export default PartCard;
-
-export default PartCard;

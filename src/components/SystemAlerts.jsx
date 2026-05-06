@@ -21,7 +21,11 @@ const SystemAlerts = () => {
                 .eq('store_id', store.id);
 
             if (data) {
-                const lowStock = data.filter(item => (item.quantidade_estoque || 0) <= (item.estoque_minimo || 0)).length;
+                // Matching ShoppingList logic: strictly less than minimum (defaulting minimum to 1 if not set)
+                const lowStock = data.filter(item =>
+                    parseInt(item.quantidade_estoque || 0) < (item.estoque_minimo || 1)
+                ).length;
+
                 setLowStockCount(lowStock);
                 if (lowStock > 0) setIsVisible(true);
             }
@@ -50,15 +54,15 @@ const SystemAlerts = () => {
                             Atenção: Você tem <span className="text-amber-700 underline font-black">{lowStockCount} itens</span> com estoque crítico ou esgotado.
                         </p>
                     </div>
-                    
+
                     <div className="flex items-center gap-2">
-                        <button 
+                        <button
                             onClick={() => navigate('/shopping-list')}
                             className="flex items-center gap-1 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black uppercase tracking-widest rounded-lg transition-all shadow-sm shadow-amber-600/20 active:scale-95"
                         >
                             Ver Lista <ChevronRight className="w-3 h-3" />
                         </button>
-                        <button 
+                        <button
                             onClick={() => setIsVisible(false)}
                             className="p-1.5 text-amber-400 hover:text-amber-600 transition-colors"
                         >
