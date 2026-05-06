@@ -13,11 +13,29 @@ export const formatBRL = (value) =>
  * @param {string[]} headers - Column header labels
  * @param {any[][]} rows - Array of arrays, each inner array is one row of values
  * @param {string} filename - Output filename (without extension)
+ * @param {string} delimiter - CSV separator (default to semicolon for BR Excel)
  */
-export const downloadCSV = (headers, rows, filename) => {
-    const csvRows = [headers.join(',')];
-    rows.forEach(values => csvRows.push(values.join(',')));
+export const downloadCSV = (headers, rows, filename, delimiter = ';') => {
+    const escape = (val) => {
+        const str = String(val === null || val === undefined ? '' : val);
+        // If it contains the delimiter, newline or double quotes, wrap in quotes and escape internal quotes
+        if (str.includes(delimiter) || str.includes('\n') || str.includes('"')) {
+            return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+    };
 
+    const csvRows = [headers.map(escape).join(delimiter)];
+    rows.forEach(row => {
+        if (Array.isArray(row)) {
+            csvRows.push(row.map(escape).join(delimiter));
+        } else if (typeof row === 'string') {
+            // For custom separator lines (like section headers)
+            csvRows.push(row);
+        }
+    });
+
+    // UTF-8 BOM (\uFEFF) helps Excel recognize encoding
     const csvContent = '\uFEFF' + csvRows.join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');

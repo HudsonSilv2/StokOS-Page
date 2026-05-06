@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { useSettings } from '../context/SettingsContext';
 import { supabase } from '../supabaseClient';
-import { ChevronLeft, Settings as SettingsIcon, Package, User, ShieldAlert, FileOutput, Plus, Trash2, AlertTriangle, ShoppingBag, Download, X, Loader2, Printer, Calendar, TrendingUp, Crown, BarChart3, Wrench, Edit2, Check } from 'lucide-react';
+import { ChevronLeft, Settings as SettingsIcon, Package, User, ShieldAlert, FileOutput, Plus, Trash2, AlertTriangle, ShoppingBag, Download, X, Loader2, Printer, Calendar, TrendingUp, Crown, BarChart3, Wrench, Edit2, Check, FileText, FileSpreadsheet } from 'lucide-react';
 import { formatBRL, downloadCSV, buildReceiptHTML } from '../utils';
 import { toPng } from 'html-to-image';
 import { useModal } from '../context/ModalContext';
@@ -255,37 +255,40 @@ const Settings = () => {
 
     const exportData = async (type) => {
         if (!store) return;
-        const { data, error } = await supabase
-            .from('parts')
-            .select('*')
-            .eq('store_id', store.id)
-            .order('categoria', { ascending: true });
 
-        if (error) {
-            showAlert("Erro ao buscar dados: " + error.message, 'error');
+        showAlert("Preparando relatório completo...", "info");
+
+        // Fetch necessary data in parallel
+        const [partsRes, servicesRes] = await Promise.all([
+            supabase.from('parts').select('*').eq('store_id', store.id).order('categoria'),
+            supabase.from('services').select('*').eq('store_id', store.id).order('name')
+        ]);
+
+        if (partsRes.error) {
+            showAlert("Erro ao buscar dados do inventário: " + partsRes.error.message, 'error');
             return;
         }
 
-        let exportList = data || [];
+        const parts = partsRes.data || [];
+        const services = servicesRes.data || [];
 
         if (type === 'low_stock') {
-            exportList = exportList.filter(item => item.quantidade_estoque <= (item.estoque_minimo || 2));
-            if (exportList.length === 0) {
+            const lowStockList = parts.filter(item => item.quantidade_estoque <= (item.estoque_minimo || 2));
+            if (lowStockList.length === 0) {
                 showAlert("Tudo certo! Não há peças com estoque crítico.", 'success');
                 return;
             }
 
-            // Export low stock as CSV
             const csvHeaders = ['Produto', 'Marca', 'Modelos Compatíveis', 'Estoque Atual', 'Estoque Mínimo', 'Sugestão de Compra'];
-            const csvData = exportList.map(item => {
+            const csvData = lowStockList.map(item => {
                 const modelosText = item.modelos_compativeis && item.modelos_compativeis.length > 0
                     ? item.modelos_compativeis.join(' / ')
                     : 'Universal';
                 const suggested = (item.estoque_minimo || 0) - (item.quantidade_estoque || 0) + 1;
                 return [
-                    `"${item.nome || 'Sem nome'}"`,
-                    `"${item.marca || 'N/A'}"`,
-                    `"${modelosText}"`,
+                    item.nome || 'Sem nome',
+                    item.marca || 'N/A',
+                    modelosText,
                     item.quantidade_estoque || 0,
                     item.estoque_minimo || 0,
                     suggested > 0 ? suggested : 1
@@ -295,24 +298,63 @@ const Settings = () => {
             return;
         }
 
-        if (exportList.length === 0) {
+        // FULL REPORT
+        if (parts.length === 0 && services.length === 0) {
             showAlert("Nenhum dado encontrado para exportar.", 'info');
             return;
         }
 
-        const headers = ['ID', 'Categoria', 'Subcategoria', 'Nome do Produto', 'Marca (Fabr.)', 'Custo', 'Estoque Atual', 'Estoque Minimo', 'Estoque Maximo'];
-        const csvData = exportList.map(row => [
-            row.id,
-            `"${row.categoria || ''}"`,
-            `"${row.subcategoria || ''}"`,
-            `"${row.nome || ''}"`,
-            `"${row.marca || ''}"`,
-            row.valor || 0,
-            row.quantidade_estoque || 0,
-            row.estoque_minimo || 0,
-            row.estoque_maximo || 0
-        ]);
-        downloadCSV(headers, csvData, `stokos_inventario_${new Date().toISOString().split('T')[0]}`);
+        const reportRows = [];
+        const dateStr = new Date().toLocaleDateString('pt-BR');
+
+        // SECTION 1: HEADER & SUMMARY
+        reportRows.push(`RELATÓRIO DE INVENTÁRIO E SERVIÇOS - ${store.name.toUpperCase()}`);
+        reportRows.push(`Data de Emissão: ${dateStr}`);
+        reportRows.push("");
+
+        reportRows.push("RESUMO DO INVENTÁRIO");
+        const totalStockValue = parts.reduce((acc, p) => acc + (Number(p.valor) || 0) * (p.quantidade_estoque || 0), 0);
+        const lowStockCount = parts.filter(p => p.quantidade_estoque <= (p.estoque_minimo || 0)).length;
+
+        reportRows.push(["Métrica", "Valor"]);
+        reportRows.push(["Total de Itens no Catálogo", parts.length]);
+        reportRows.push(["Itens com Estoque Baixo", lowStockCount]);
+        reportRows.push(["Valor Total em Estoque (PV)", totalStockValue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })]);
+        reportRows.push("");
+
+        // SECTION 2: PARTS
+        reportRows.push("DETALHAMENTO DO INVENTÁRIO (PEÇAS E PRODUTOS)");
+        const partsHeaders = ['ID', 'Categoria', 'Subcategoria', 'Nome', 'Marca', 'Ano', 'Modelos Compatíveis', 'Preço Venda', 'Estoque Atual', 'Estoque Min', 'Fornecedor'];
+        reportRows.push(partsHeaders);
+        parts.forEach(p => {
+            reportRows.push([
+                p.id,
+                p.categoria || '',
+                p.subcategoria || '',
+                p.nome || '',
+                p.marca || '',
+                p.identificacao_ano || '',
+                (p.modelos_compativeis || []).join(' / '),
+                p.valor || 0,
+                p.quantidade_estoque || 0,
+                p.estoque_minimo || 0,
+                p.fornecedor || p.suppliers?.name || ''
+            ]);
+        });
+        reportRows.push("");
+
+        // SECTION 3: SERVICES
+        if (services.length > 0) {
+            reportRows.push("CATÁLOGO DE SERVIÇOS (MÃO DE OBRA)");
+            reportRows.push(["ID", "Nome do Serviço", "Preço Base"]);
+            services.forEach(s => {
+                reportRows.push([s.id, s.name, s.base_price || 0]);
+            });
+            reportRows.push("");
+        }
+
+        downloadCSV([], reportRows, `relatorio_estoque_servicos_${new Date().toISOString().split('T')[0]}`);
+        showAlert("Relatório exportado com sucesso!", "success");
     };
 
     return (
@@ -562,12 +604,33 @@ const Settings = () => {
                                             <button onClick={() => navigate('/shopping-list')} className="bg-blue-600 hover:bg-blue-700 text-white font-black py-4 px-6 rounded-xl flex items-center justify-center gap-3 shadow-lg shadow-blue-600/20 transition-all active:scale-95 uppercase text-[10px] tracking-widest mb-2">
                                                 <ShoppingBag className="w-5 h-5" /> Ver Lista de Reposição
                                             </button>
-                                            <button onClick={() => exportData('low_stock')} className="bg-white hover:bg-rose-50 text-rose-600 font-bold py-3 px-6 rounded-xl flex items-center gap-3 border border-gray-200 hover:border-rose-200 transition-all shadow-sm text-sm">
-                                                <AlertTriangle className="w-4 h-4" /> Exportar Relatório de Falta
-                                            </button>
-                                            <button onClick={() => exportData('all')} className="bg-white hover:bg-blue-50 text-blue-600 font-bold py-3 px-6 rounded-xl flex items-center gap-3 border border-gray-200 hover:border-blue-200 transition-all shadow-sm text-sm">
-                                                <FileOutput className="w-4 h-4" /> Exportar Inventário Completo
-                                            </button>
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                <button
+                                                    onClick={() => exportData('low_stock')}
+                                                    className="bg-white hover:bg-rose-50 text-rose-600 font-bold py-3 px-4 rounded-xl flex items-center gap-3 border border-gray-200 hover:border-rose-200 transition-all shadow-sm text-sm group"
+                                                >
+                                                    <div className="p-2 bg-rose-100 text-rose-600 rounded-lg group-hover:scale-110 transition-transform shrink-0">
+                                                        <AlertTriangle className="w-5 h-5" />
+                                                    </div>
+                                                    <div className="text-left">
+                                                        <span className="block text-xs font-black uppercase tracking-tight">Exportar Faltas</span>
+                                                        <span className="text-[9px] text-gray-400 font-normal uppercase tracking-widest">Apenas itens críticos</span>
+                                                    </div>
+                                                </button>
+
+                                                <button
+                                                    onClick={() => exportData('all')}
+                                                    className="bg-white hover:bg-emerald-50 text-emerald-600 font-bold py-3 px-4 rounded-xl flex items-center gap-3 border border-gray-200 hover:border-emerald-200 transition-all shadow-sm text-sm group"
+                                                >
+                                                    <div className="p-2 bg-emerald-100 text-emerald-600 rounded-lg group-hover:scale-110 transition-transform shrink-0">
+                                                        <FileSpreadsheet className="w-5 h-5" />
+                                                    </div>
+                                                    <div className="text-left">
+                                                        <span className="block text-xs font-black uppercase tracking-tight">Relatório Completo</span>
+                                                        <span className="text-[9px] text-gray-400 font-normal uppercase tracking-widest">Inventário e Catálogo de Serviços</span>
+                                                    </div>
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
