@@ -1,19 +1,30 @@
 import React from 'react';
 import { Tag, Building, Box, Edit2, Trash2, AlertCircle, CheckCircle2, Package } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
+import { motion } from 'framer-motion';
 
 const PartCard = ({ item, onEdit, onDelete }) => {
     const { privacyMode } = useSettings();
+    const isLowStock = item.quantidade_estoque <= (item.estoque_minimo || 0);
+
     return (
-        <div className="bg-white rounded-2xl border border-gray-200 hover:border-blue-400 transition-all duration-300 flex flex-col h-full group shadow-sm hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+        <motion.div
+            layout
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            whileHover={{ y: -5 }}
+            className={`bg-white rounded-2xl border transition-all duration-300 flex flex-col h-full group shadow-sm hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] ${isLowStock ? 'border-amber-200 bg-amber-50/10' : 'border-gray-200 hover:border-blue-400'}`}
+        >
 
             {/* Image Section */}
             <div className="relative h-48 w-full overflow-hidden rounded-t-2xl bg-gray-100 border-b border-gray-100 flex items-center justify-center group/img">
                 {item.image_url ? (
-                    <img
+                    <motion.img
                         src={item.image_url}
                         alt={item.nome}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover/img:scale-110"
+                        className="w-full h-full object-cover"
+                        whileHover={{ scale: 1.1 }}
+                        transition={{ duration: 0.5 }}
                         onError={(e) => {
                             e.target.onerror = null;
                             e.target.src = 'https://qmknlcsxnyeqmfjlnhml.supabase.co/storage/v1/object/public/stokos-images/stokos_icon.png';
@@ -28,6 +39,18 @@ const PartCard = ({ item, onEdit, onDelete }) => {
 
                 {/* Overlay for Price or Category tag if needed */}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover/img:opacity-100 transition-opacity duration-300 pointer-events-none" />
+                
+                {isLowStock && (
+                    <div className="absolute top-3 left-3">
+                        <motion.div 
+                            animate={{ scale: [1, 1.1, 1] }}
+                            transition={{ repeat: Infinity, duration: 2 }}
+                            className="bg-amber-500 text-white p-1.5 rounded-lg shadow-lg"
+                        >
+                            <AlertCircle className="w-4 h-4" />
+                        </motion.div>
+                    </div>
+                )}
             </div>
 
             <div className="p-5 flex-1 flex flex-col">
@@ -105,14 +128,18 @@ const PartCard = ({ item, onEdit, onDelete }) => {
                 </div>
 
                 <div className="flex gap-2">
-                    <button
+                    <motion.button
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.9 }}
                         onClick={() => onEdit(item)}
                         className="w-10 h-10 rounded-xl flex items-center justify-center text-gray-500 bg-white border border-gray-200 hover:text-blue-600 hover:border-blue-300 hover:shadow-md transition-all shadow-sm"
                         title="Editar"
                     >
                         <Edit2 className="w-4.5 h-4.5" />
-                    </button>
-                    <button
+                    </motion.button>
+                    <motion.button
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.9 }}
                         onClick={(e) => {
                             e.stopPropagation();
                             onDelete(item);
@@ -121,12 +148,14 @@ const PartCard = ({ item, onEdit, onDelete }) => {
                         title="Excluir"
                     >
                         <Trash2 className="w-4.5 h-4.5" />
-                    </button>
+                    </motion.button>
                 </div>
             </div>
 
-        </div>
+        </motion.div>
     );
 };
+
+export default PartCard;
 
 export default PartCard;
