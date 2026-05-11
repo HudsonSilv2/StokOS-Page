@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertTriangle, X, ChevronRight } from 'lucide-react';
+import { AlertTriangle, X, ChevronRight, ShoppingBag } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { useStore } from '../context/StoreContext';
@@ -15,13 +15,12 @@ const SystemAlerts = () => {
         if (!store) return;
 
         const checkStock = async () => {
-            const { data, error } = await supabase
+            const { data } = await supabase
                 .from('parts')
                 .select('quantidade_estoque, estoque_minimo')
                 .eq('store_id', store.id);
 
             if (data) {
-                // Matching ShoppingList logic: strictly less than minimum (defaulting minimum to 1 if not set)
                 const lowStock = data.filter(item =>
                     parseInt(item.quantidade_estoque || 0) < (item.estoque_minimo || 1)
                 ).length;
@@ -32,45 +31,72 @@ const SystemAlerts = () => {
         };
 
         checkStock();
-        // Set up a listener for real-time updates if needed, but for now, simple fetch is fine.
+
+        // Real-time subscription
+        const channel = supabase
+            .channel('parts-stock-changes')
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'parts',
+                    filter: `store_id=eq.${store.id}`
+                },
+                () => {
+                    checkStock(); // Re-run check when anything changes
+                }
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
     }, [store]);
 
     if (!isVisible || lowStockCount === 0) return null;
 
     return (
         <AnimatePresence>
-            <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                className="bg-amber-50 border-b border-amber-100 overflow-hidden"
-            >
-                <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 bg-amber-100 rounded-lg flex items-center justify-center text-amber-600 shrink-0">
-                            <AlertTriangle className="w-5 h-5 animate-pulse" />
-                        </div>
-                        <p className="text-sm font-bold text-amber-900">
-                            Atenção: Você tem <span className="text-amber-700 underline font-black">{lowStockCount} itens</span> com estoque crítico ou esgotado.
-                        </p>
-                    </div>
+            {isVisible && lowStockCount > 0 && (
+                <motion.div
+                    initial={{ x: -100, opacity: 0, scale: 0.9 }}
+                    animate={{ x: 0, opacity: 1, scale: 1 }}
+                    exit={{ x: -100, opacity: 0, scale: 0.9 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                    className="fixed bottom-24 left-6 z-[100] w-[calc(100%-3rem)] max-w-sm"
+                >
+                    <div className="bg-white/90 backdrop-blur-xl border border-amber-100 p-4 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.1)] flex items-center gap-4 relative overflow-hidden group">
+                        {/* Indicador lateral de status */}
+                        <div className="absolute left-0 top-0 w-1.5 h-full bg-amber-500"></div>
 
-                    <div className="flex items-center gap-2">
-                        <button
-                            onClick={() => navigate('/shopping-list')}
-                            className="flex items-center gap-1 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black uppercase tracking-widest rounded-lg transition-all shadow-sm shadow-amber-600/20 active:scale-95"
-                        >
-                            Ver Lista <ChevronRight className="w-3 h-3" />
-                        </button>
-                        <button
+                        <div className="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center text-amber-600 shrink-0 border border-amber-100 group-hover:scale-110 transition-transform">
+                            <AlertTriangle className="w-6 h-6 animate-pulse" />
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                            <p className="text-[10px] font-black text-amber-600 uppercase tracking-widest mb-0.5">Alerta de Estoque</p>
+                            <p className="text-xs font-bold text-gray-800 leading-tight">
+                                <span className="text-amber-700 font-black">{lowStockCount} itens</span> críticos aguardando reposição.
+                            </p>
+                            <button
+                                onClick={() => navigate('/shopping-list')}
+                                className="mt-2 text-[10px] font-black text-blue-600 hover:text-blue-700 flex items-center gap-1 uppercase tracking-tighter transition-colors"
+                            >
+                                Ver lista de compras
+                                <ChevronRight className="w-3 h-3" />
+                            </button>
+                        </div>
+
+                        <motion.button
                             onClick={() => setIsVisible(false)}
-                            className="p-1.5 text-amber-400 hover:text-amber-600 transition-colors"
+                            className="p-1.5 bg-gray-50 text-gray-400 hover:text-gray-600 rounded-xl border border-gray-100 transition-all"
                         >
                             <X className="w-4 h-4" />
-                        </button>
+                        </motion.button>
                     </div>
-                </div>
-            </motion.div>
+                </motion.div>
+            )}
         </AnimatePresence>
     );
 };

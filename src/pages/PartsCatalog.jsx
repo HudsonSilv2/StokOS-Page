@@ -170,18 +170,22 @@ const PartsCatalog = () => {
     const handleExport = () => {
         if (items.length === 0) return;
 
-        const headers = ['ID', 'Categoria', 'Subcategoria', 'Nome', 'Marca', 'Preço de Venda', 'Estoque Atual', 'Estoque Mínimo'];
+        const headers = ['ID', 'Categoria', 'Subcategoria', 'Nome', 'Marca', 'Ano', 'Modelos Compatíveis', 'Preço de Venda', 'Estoque Atual', 'Estoque Mínimo'];
         const csvData = items.map(row => [
             row.id,
             `"${row.categoria || ''}"`,
             `"${row.subcategoria || ''}"`,
             `"${row.nome || ''}"`,
             `"${row.marca || ''}"`,
-            row.preco_venda || 0,
+            `"${row.identificacao_ano || ''}"`,
+            `"${(row.modelos_compativeis || []).join(' / ')}"`,
+            row.valor || 0,
             row.quantidade_estoque || 0,
             row.estoque_minimo || 0
         ]);
-        downloadCSV(headers, csvData, `inventario_${selectedModel.replace(/\s+/g, '_').toLowerCase()}_${new Date().toISOString().split('T')[0]}`);
+
+        const fileName = `inventario_${selectedModel.replace(/\s+/g, '_').toLowerCase()}_${new Date().toISOString().split('T')[0]}`;
+        downloadCSV(headers, csvData, fileName);
     };
 
     const groupedItems = useMemo(() => {
@@ -199,7 +203,9 @@ const PartsCatalog = () => {
 
             <div className="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm flex items-center justify-between">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex-1 relative">
-                    <button
+                    <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.9 }}
                         className="absolute right-4 sm:right-6 lg:right-8 top-5 p-2.5 text-gray-400 hover:text-blue-600 bg-white/80 backdrop-blur-md border border-gray-100 hover:border-blue-200 rounded-2xl transition-all duration-300 shadow-sm hover:shadow-lg hover:shadow-blue-500/10 group"
                         title="Configurações do Sistema"
                         onClick={() => navigate('/settings')}
@@ -210,15 +216,17 @@ const PartsCatalog = () => {
                         >
                             <Settings className="w-5 h-5" />
                         </motion.div>
-                    </button>
+                    </motion.button>
 
-                    <button
+                    <motion.button
+                        whileHover={{ x: -2 }}
+                        whileTap={{ scale: 0.95 }}
                         onClick={() => navigate('/')}
                         className="flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-blue-600 transition-colors mb-5 w-fit"
                     >
                         <ArrowLeft className="w-4 h-4" />
                         Voltar para Dashboard
-                    </button>
+                    </motion.button>
 
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
                         <div onClick={() => setIsModelModalOpen(true)} className="cursor-pointer group">
@@ -235,21 +243,25 @@ const PartsCatalog = () => {
                             <div className="flex-1 md:w-80">
                                 <SearchBar onSearch={handleSearch} />
                             </div>
-                            <button
+                            <motion.button
+                                whileHover={{ scale: 1.02 }}
+                                whileTap={{ scale: 0.95 }}
                                 onClick={handleExport}
                                 className="bg-white border border-gray-200 text-gray-600 p-2 md:px-4 md:py-2.5 rounded-lg flex items-center justify-center gap-2 font-semibold text-sm transition-all shadow-sm hover:border-blue-200 hover:text-blue-600"
                                 title="Exportar CSV"
                             >
                                 <FileOutput className="w-4 h-4" />
                                 <span className="hidden md:inline">Exportar</span>
-                            </button>
-                            <button
+                            </motion.button>
+                            <motion.button
+                                whileHover={{ scale: 1.02 }}
+                                whileTap={{ scale: 0.95 }}
                                 onClick={openNewPartModal}
-                                className="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white p-2 md:px-4 md:py-2.5 rounded-lg flex items-center justify-center gap-2 font-semibold text-sm transition-all shadow-sm"
+                                className="bg-blue-600 hover:bg-blue-700 text-white p-2 md:px-4 md:py-2.5 rounded-lg flex items-center justify-center gap-2 font-semibold text-sm transition-all shadow-sm"
                             >
                                 <Plus className="w-4 h-4" />
                                 <span className="hidden md:inline">Nova Peça</span>
-                            </button>
+                            </motion.button>
                         </div>
                     </div>
                 </div>

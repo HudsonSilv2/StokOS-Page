@@ -59,27 +59,34 @@ export function StoreProvider({ children }) {
                 .from('profiles')
                 .select('store_id, role, full_name')
                 .eq('id', userId)
-                .single();
+                .maybeSingle();
 
             if (pErr) {
                 console.error("StoreContext: Profile fetch error", pErr);
-                return;
             }
 
-            // 2. Get Store
+            // 2. Get Store - Fallback to a default if no profile exists yet
             let activeStore = null;
-            if (profileData.role === 'super_admin' && !profileData.store_id) {
+            const storeId = profileData?.store_id;
+
+            if (profileData?.role === 'super_admin' && !storeId) {
                 const { data: firstStore } = await supabase.from('stores').select('*').limit(1).single();
                 activeStore = { ...firstStore, isGlobalAdmin: true };
-            } else if (profileData.store_id) {
-                const { data: storeData } = await supabase.from('stores').select('*').eq('id', profileData.store_id).single();
+            } else if (storeId) {
+                const { data: storeData } = await supabase.from('stores').select('*').eq('id', storeId).single();
                 activeStore = storeData;
+            } else {
+                // If no store linked, try to fetch the first available store as fallback
+                const { data: fallbackStore } = await supabase.from('stores').select('*').limit(1).maybeSingle();
+                activeStore = fallbackStore;
             }
 
-            setProfile(profileData);
+            setProfile(profileData || { full_name: 'Usuário' });
             setStore(activeStore);
         } catch (error) {
             console.error('StoreContext: fetchStoreData exception', error);
+        } finally {
+            setIsLoading(false);
         }
     };
 

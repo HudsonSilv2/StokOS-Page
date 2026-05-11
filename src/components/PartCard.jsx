@@ -12,7 +12,6 @@ const PartCard = ({ item, onEdit, onDelete }) => {
             layout
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
-            whileHover={{ y: -5 }}
             className={`bg-white rounded-2xl border transition-all duration-300 flex flex-col h-full group shadow-sm hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] ${isLowStock ? 'border-amber-200 bg-amber-50/10' : 'border-gray-200 hover:border-blue-400'}`}
         >
 
@@ -23,7 +22,6 @@ const PartCard = ({ item, onEdit, onDelete }) => {
                         src={item.image_url}
                         alt={item.nome}
                         className="w-full h-full object-cover"
-                        whileHover={{ scale: 1.1 }}
                         transition={{ duration: 0.5 }}
                         onError={(e) => {
                             e.target.onerror = null;
