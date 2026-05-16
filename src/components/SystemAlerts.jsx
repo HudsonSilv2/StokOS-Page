@@ -6,19 +6,20 @@ import { supabase } from '../supabaseClient';
 import { useStore } from '../context/StoreContext';
 
 const SystemAlerts = () => {
-    const { store } = useStore();
+    const { store, isInfiniteMode } = useStore();
     const [lowStockCount, setLowStockCount] = useState(0);
     const [isVisible, setIsVisible] = useState(false);
     const navigate = useNavigate();
 
     useEffect(() => {
-        if (!store) return;
+        if (!store || isInfiniteMode) return;
 
         const checkStock = async () => {
             const { data } = await supabase
                 .from('parts')
-                .select('quantidade_estoque, estoque_minimo')
-                .eq('store_id', store.id);
+                .select('quantidade_estoque, estoque_minimo, ativo')
+                .eq('store_id', store.id)
+                .eq('ativo', true);
 
             if (data) {
                 const lowStock = data.filter(item =>
@@ -52,9 +53,9 @@ const SystemAlerts = () => {
         return () => {
             supabase.removeChannel(channel);
         };
-    }, [store]);
+    }, [store, isInfiniteMode]);
 
-    if (!isVisible || lowStockCount === 0) return null;
+    if (!store || isInfiniteMode || !isVisible || lowStockCount === 0) return null;
 
     return (
         <AnimatePresence>

@@ -10,7 +10,7 @@ import { toPng } from 'html-to-image';
 import { useModal } from '../context/ModalContext';
 
 const Settings = () => {
-    const { store } = useStore();
+    const { store, isInfiniteMode, toggleInfiniteMode } = useStore();
     const {
         privacyMode, togglePrivacy,
         categories, addCategory, addSubcategory, removeSubcategory,
@@ -418,7 +418,6 @@ const Settings = () => {
             <div className="max-w-6xl mx-auto px-4 md:px-8 pb-12">
                 {activeTab === 'geral' && (
                     <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-4">
-                        {/* Configurações Gerais Content */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                             <div className="bg-white rounded-2xl p-6 md:p-8 border border-gray-200 shadow-[0_4px_20px_rgb(0,0,0,0.04)]">
                                 <div className="mb-6 flex items-center justify-between">
@@ -426,8 +425,16 @@ const Settings = () => {
                                         <h2 className="text-xl font-bold text-gray-900 mb-2 font-black tracking-tight uppercase text-[14px]">Estrutura de Catálogo</h2>
                                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest leading-relaxed">Categorias e Subcategorias</p>
                                     </div>
-                                    <div className="w-10 h-10 sm:w-12 sm:h-12 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 border border-blue-100">
-                                        <Package className="w-5 h-5 sm:w-6 sm:h-6" />
+                                    <div className="flex flex-col items-end gap-2">
+                                        <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-gray-100">
+                                            <span className="text-[9px] font-black uppercase text-gray-400">Modo Ágil</span>
+                                            <button
+                                                onClick={toggleInfiniteMode}
+                                                className={`w-8 h-4 rounded-full relative transition-all ${isInfiniteMode ? 'bg-blue-600' : 'bg-gray-300'}`}
+                                            >
+                                                <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${isInfiniteMode ? 'left-4.5' : 'left-0.5'}`}></div>
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
 

@@ -8,7 +8,7 @@ import { useModal } from '../context/ModalContext';
 import { useSettings } from '../context/SettingsContext';
 
 const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) => {
-    const { store, user, setRefreshTrigger } = useStore();
+    const { store, user, setRefreshTrigger, isInfiniteMode } = useStore();
     const { showAlert, showConfirm } = useModal();
     const { services } = useSettings();
     const [searchTerm, setSearchTerm] = useState('');
@@ -118,6 +118,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
                     .from('parts')
                     .select('*')
                     .eq('store_id', store.id)
+                    .eq('ativo', true)
                     .or(`nome.ilike.%${searchTerm}%,marca.ilike.%${searchTerm}%,categoria.ilike.%${searchTerm}%`)
                     .limit(10);
                 setSearchResults(data || []);
@@ -349,9 +350,10 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
             const { error: itemsErr } = await supabase.from('comanda_items').insert(itemsToInsert);
             if (itemsErr) throw new Error(itemsErr.message);
 
-            // 3. Update Stock based on DELTA (Only for parts)
-            for (const item of cart) {
-                if (item.type !== 'part') continue;
+            // 3. Update Stock based on DELTA (Only for parts and ONLY IF NOT IN INFINITE MODE)
+            if (!isInfiniteMode) {
+                for (const item of cart) {
+                    if (item.type !== 'part') continue;
                 const delta = item.quantidade - (item.savedQuantity || 0);
                 if (delta !== 0) {
                     const { data: currentPart } = await supabase
@@ -366,6 +368,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
                         .eq('id', item.part.id)
                         .eq('store_id', store.id);
                 }
+            }
             }
 
             const finalCustomerName = selectedCustomer ? selectedCustomer.name : (customerSearch.trim() || 'Consumidor');

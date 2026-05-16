@@ -35,6 +35,8 @@ const PartsCatalog = () => {
     const [isEditorOpen, setIsEditorOpen] = useState(false);
     const [editingPart, setEditingPart] = useState(null);
     const [isComandaOpen, setIsComandaOpen] = useState(false);
+    const [showInactive, setShowInactive] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
 
     const fetchParts = useCallback(async () => {
         if (!store) return;
@@ -67,10 +69,12 @@ const PartsCatalog = () => {
             showAlert('Erro', 'Não foi possível carregar o catálogo: ' + error.message, 'error');
         } else {
             setAllData(data || []);
-            setItems(data || []);
+            // Initially filter by visibility if showInactive is false
+            const initialFiltered = (data || []).filter(item => showInactive || item.ativo !== false);
+            setItems(initialFiltered);
         }
         setLoading(false);
-    }, [store, selectedModel, showAlert]);
+    }, [store, selectedModel, showAlert, showInactive]);
 
     useEffect(() => {
         if (store) {
@@ -81,17 +85,28 @@ const PartsCatalog = () => {
     }, [selectedModel, store, fetchParts]);
 
     const handleSearch = (term) => {
-        const filtered = allData.filter(item =>
-            item.nome?.toLowerCase().includes(term.toLowerCase()) ||
-            item.marca?.toLowerCase().includes(term.toLowerCase()) ||
-            item.fornecedor?.toLowerCase().includes(term.toLowerCase()) ||
-            item.categoria?.toLowerCase().includes(term.toLowerCase()) ||
-            item.subcategoria?.toLowerCase().includes(term.toLowerCase()) ||
-            item.identificacao_ano?.toLowerCase().includes(term.toLowerCase())
-        );
+        setSearchTerm(term);
+        const filtered = allData.filter(item => {
+            const matchesSearch = 
+                item.nome?.toLowerCase().includes(term.toLowerCase()) ||
+                item.marca?.toLowerCase().includes(term.toLowerCase()) ||
+                item.fornecedor?.toLowerCase().includes(term.toLowerCase()) ||
+                item.categoria?.toLowerCase().includes(term.toLowerCase()) ||
+                item.subcategoria?.toLowerCase().includes(term.toLowerCase()) ||
+                item.identificacao_ano?.toLowerCase().includes(term.toLowerCase());
+            
+            const matchesVisibility = showInactive || item.ativo !== false;
+            
+            return matchesSearch && matchesVisibility;
+        });
 
         setItems(filtered);
     };
+
+    // Re-filter when showInactive changes
+    useEffect(() => {
+        handleSearch(searchTerm);
+    }, [showInactive]);
 
     const toggleCategory = (category) => {
         setCollapsedCategories(prev => ({
@@ -243,6 +258,16 @@ const PartsCatalog = () => {
                             <div className="flex-1 md:w-80">
                                 <SearchBar onSearch={handleSearch} />
                             </div>
+                            <motion.button
+                                whileHover={{ scale: 1.02 }}
+                                whileTap={{ scale: 0.95 }}
+                                onClick={() => setShowInactive(!showInactive)}
+                                className={`border p-2 md:px-4 md:py-2.5 rounded-lg flex items-center justify-center gap-2 font-semibold text-sm transition-all shadow-sm ${showInactive ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-white border-gray-200 text-gray-600 hover:border-blue-200 hover:text-blue-600'}`}
+                                title={showInactive ? "Ocultar itens inativos" : "Mostrar itens inativos"}
+                            >
+                                <Settings className={`w-4 h-4 ${showInactive ? 'animate-pulse' : ''}`} />
+                                <span className="hidden md:inline">{showInactive ? 'Ver Ativos' : 'Ver Ocultos'}</span>
+                            </motion.button>
                             <motion.button
                                 whileHover={{ scale: 1.02 }}
                                 whileTap={{ scale: 0.95 }}

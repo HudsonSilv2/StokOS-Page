@@ -9,6 +9,17 @@ export function StoreProvider({ children }) {
     const [profile, setProfile] = useState(null);
     const [store, setStore] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [isInfiniteMode, setIsInfiniteMode] = useState(() => {
+        return localStorage.getItem('stokos_infinite_mode') === 'true';
+    });
+
+    const toggleInfiniteMode = () => {
+        setIsInfiniteMode(prev => {
+            const newState = !prev;
+            localStorage.setItem('stokos_infinite_mode', newState);
+            return newState;
+        });
+    };
 
     useEffect(() => {
         let mounted = true;
@@ -116,7 +127,17 @@ export function StoreProvider({ children }) {
     };
 
     return (
-        <StoreContext.Provider value={{ user, profile, store, isLoading, login, logout, loginWithMagicLink }}>
+        <StoreContext.Provider value={{
+            user,
+            profile,
+            store,
+            isLoading,
+            isInfiniteMode,
+            toggleInfiniteMode,
+            login,
+            logout,
+            fetchStoreData
+        }}>
             {children}
         </StoreContext.Provider>
     );

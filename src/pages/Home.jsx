@@ -16,7 +16,7 @@ import { useModal } from '../context/ModalContext';
 
 const Home = () => {
     const { showAlert } = useModal();
-    const { user, profile, store, isLoading, login, logout, loginWithMagicLink } = useStore();
+    const { user, profile, store, isLoading, login, logout, loginWithMagicLink, isInfiniteMode, toggleInfiniteMode } = useStore();
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [loginError, setLoginError] = useState(false);
@@ -242,7 +242,7 @@ const Home = () => {
                 {/* Decorative background elements for premium feel */}
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-600 via-indigo-500 to-blue-600"></div>
                 
-                <motion.div 
+                <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5, ease: "easeOut" }}
@@ -601,49 +601,53 @@ const Home = () => {
                         </div>
                     </div>
 
-                    <div className="bg-white border border-gray-200 rounded-[1.5rem] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.03)] flex items-center gap-5 hover:border-green-300 hover:shadow-md transition-all group cursor-default">
-                        <div className="w-14 h-14 bg-green-50 rounded-2xl flex items-center justify-center border border-green-100 text-green-600 group-hover:bg-green-100/80 transition-colors">
-                            <TrendingUp className="w-6 h-6" />
-                        </div>
-                        <div className="flex-1">
-                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Capital em Estoque (R$)</p>
-                            <h3 className="text-2xl font-black text-gray-900 group-hover:text-green-700 transition-colors tracking-tight">
-                                {privacyMode ? (
-                                    <span className="text-gray-400 select-none tracking-widest text-2xl blur-sm transition-all">****,**</span>
-                                ) : (
-                                    stats.totalValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                                )}
-                            </h3>
-                        </div>
-                    </div>
-
-                    <div
-                        onClick={() => setIsCriticalModalOpen(true)}
-                        className="relative bg-white border border-gray-200 rounded-[1.5rem] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.03)] flex items-center gap-5 overflow-hidden group hover:border-red-300 hover:shadow-md transition-all cursor-pointer"
-                    >
-                        {(stats.lowStock > 0 || stats.warningStock > 0) && (
-                            <div className={`absolute top-0 left-0 w-1.5 h-full ${stats.lowStock > 0 ? 'bg-red-500' : 'bg-amber-400'}`}></div>
-                        )}
-
-                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center border transition-colors ${stats.lowStock > 0 ? 'bg-red-50 border-red-100 text-red-600 group-hover:bg-red-100' : (stats.warningStock > 0 ? 'bg-amber-50 border-amber-100 text-amber-600' : 'bg-slate-50 border-gray-100 text-gray-400')}`}>
-                            <PackageX className="w-6 h-6" />
-                        </div>
-                        <div className="flex-1">
-                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Análise de Reposição</p>
-                            <div className="flex items-baseline gap-2">
-                                <h3 className="text-3xl font-black text-gray-900 tracking-tight">
-                                    {stats.lowStock}
-                                </h3>
-                                <span className="text-[10px] font-black text-red-600 uppercase tracking-tighter bg-red-50 px-2 py-0.5 rounded-full">Esgotados</span>
+                    {!isInfiniteMode && (
+                        <div className="bg-white border border-gray-200 rounded-[1.5rem] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.03)] flex items-center gap-5 hover:border-green-300 hover:shadow-md transition-all group cursor-default">
+                            <div className="w-14 h-14 bg-green-50 rounded-2xl flex items-center justify-center border border-green-100 text-green-600 group-hover:bg-green-100/80 transition-colors">
+                                <TrendingUp className="w-6 h-6" />
                             </div>
-                            {stats.warningStock > 0 && (
-                                <p className="text-[10px] font-bold text-amber-600 mt-1 flex items-center gap-1">
-                                    <AlertTriangle className="w-3 h-3" />
-                                    {stats.warningStock} itens em alerta (abaixo do mín.)
-                                </p>
-                            )}
+                            <div className="flex-1">
+                                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Capital em Estoque (R$)</p>
+                                <h3 className="text-2xl font-black text-gray-900 group-hover:text-green-700 transition-colors tracking-tight">
+                                    {privacyMode ? (
+                                        <span className="text-gray-400 select-none tracking-widest text-2xl blur-sm transition-all">****,**</span>
+                                    ) : (
+                                        stats.totalValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                                    )}
+                                </h3>
+                            </div>
                         </div>
-                    </div>
+                    )}
+
+                    {!isInfiniteMode && (
+                        <div
+                            onClick={() => setIsCriticalModalOpen(true)}
+                            className="relative bg-white border border-gray-200 rounded-[1.5rem] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.03)] flex items-center gap-5 overflow-hidden group hover:border-red-300 hover:shadow-md transition-all cursor-pointer"
+                        >
+                            {(stats.lowStock > 0 || stats.warningStock > 0) && (
+                                <div className={`absolute top-0 left-0 w-1.5 h-full ${stats.lowStock > 0 ? 'bg-red-500' : 'bg-amber-400'}`}></div>
+                            )}
+
+                            <div className={`w-14 h-14 rounded-2xl flex items-center justify-center border transition-colors ${stats.lowStock > 0 ? 'bg-red-50 border-red-100 text-red-600 group-hover:bg-red-100' : (stats.warningStock > 0 ? 'bg-amber-50 border-amber-100 text-amber-600' : 'bg-slate-50 border-gray-100 text-gray-400')}`}>
+                                <PackageX className="w-6 h-6" />
+                            </div>
+                            <div className="flex-1">
+                                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Análise de Reposição</p>
+                                <div className="flex items-baseline gap-2">
+                                    <h3 className="text-3xl font-black text-gray-900 tracking-tight">
+                                        {stats.lowStock}
+                                    </h3>
+                                    <span className="text-[10px] font-black text-red-600 uppercase tracking-tighter bg-red-50 px-2 py-0.5 rounded-full">Esgotados</span>
+                                </div>
+                                {stats.warningStock > 0 && (
+                                    <p className="text-[10px] font-bold text-amber-600 mt-1 flex items-center gap-1">
+                                        <AlertTriangle className="w-3 h-3" />
+                                        {stats.warningStock} itens em alerta (abaixo do mín.)
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+                    )}
 
                 </div>
 

@@ -16,7 +16,8 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
         estoque_minimo: '',
         estoque_maximo: '',
         image_url: '',
-        identificacao_ano: ''
+        identificacao_ano: '',
+        ativo: true
     });
 
     useEffect(() => {
@@ -30,7 +31,8 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
                     fornecedor_id: initialData.fornecedor_id || '',
                     modelos_compativeis: initialData.modelos_compativeis || [],
                     estoque_minimo: initialData.estoque_minimo || '',
-                    estoque_maximo: initialData.estoque_maximo || ''
+                    estoque_maximo: initialData.estoque_maximo || '',
+                    ativo: initialData.ativo !== undefined ? initialData.ativo : true
                 });
             } else {
                 setFormData({
@@ -44,7 +46,8 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
                     quantidade_estoque: '',
                     estoque_minimo: '',
                     estoque_maximo: '',
-                    identificacao_ano: ''
+                    identificacao_ano: '',
+                    ativo: true
                 });
             }
         }, 0);
@@ -77,6 +80,7 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
             quantidade_estoque: Math.max(0, parseInt(formData.quantidade_estoque, 10) || 0),
             estoque_minimo: Math.max(0, parseInt(formData.estoque_minimo || 0, 10)),
             estoque_maximo: Math.max(0, parseInt(formData.estoque_maximo || 0, 10)),
+            ativo: formData.ativo,
             // if fornecedor_id is empty, send null so Supabase FK doesn't break
             fornecedor_id: formData.fornecedor_id || null
         });
@@ -97,6 +101,25 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
 
                 <div className="p-6 overflow-y-auto">
                     <form id="part-form" onSubmit={handleSubmit} className="space-y-6">
+                        
+                        <div className="p-4 bg-gray-50 rounded-xl border border-gray-100 flex items-center justify-between mb-2">
+                            <div>
+                                <h4 className="text-sm font-bold text-gray-700 uppercase tracking-tight">Disponibilidade</h4>
+                                <p className="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Define se o item aparece no catálogo de vendas</p>
+                            </div>
+                            <div className="flex items-center gap-3">
+                                <span className={`text-[10px] font-black uppercase ${formData.ativo ? 'text-emerald-600' : 'text-gray-400'}`}>
+                                    {formData.ativo ? 'Ativo' : 'Oculto'}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => setFormData(prev => ({ ...prev, ativo: !prev.ativo }))}
+                                    className={`w-12 h-6 rounded-full relative transition-all duration-300 ${formData.ativo ? 'bg-emerald-500 shadow-sm shadow-emerald-500/20' : 'bg-gray-300'}`}
+                                >
+                                    <div className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow-sm transition-all duration-300 ${formData.ativo ? 'left-7' : 'left-1'}`}></div>
+                                </button>
+                            </div>
+                        </div>
 
                         {/* Tópicos e Identificação */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
