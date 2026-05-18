@@ -10,7 +10,7 @@ import { useSettings } from '../context/SettingsContext';
 const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) => {
     const { store, user, setRefreshTrigger } = useStore();
     const { showAlert, showConfirm } = useModal();
-    const { services } = useSettings();
+    const { services, infiniteStockMode } = useSettings();
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [cart, setCart] = useState([]);
@@ -119,8 +119,10 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
                     .select('*')
                     .eq('store_id', store.id)
                     .or(`nome.ilike.%${searchTerm}%,marca.ilike.%${searchTerm}%,categoria.ilike.%${searchTerm}%`)
-                    .limit(10);
-                setSearchResults(data || []);
+                    .limit(20);
+                
+                const visibleResults = (data || []).filter(p => !p.is_hidden).slice(0, 10);
+                setSearchResults(visibleResults);
             } else {
                 setSearchResults([]);
             }
@@ -151,13 +153,13 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
         setCart(prev => {
             const existing = prev.find(item => item.type === 'part' && item.part?.id === part.id);
             if (existing) {
-                if (existing.quantidade >= part.quantidade_estoque + (existing.savedQuantity || 0)) {
+                if (!infiniteStockMode && existing.quantidade >= part.quantidade_estoque + (existing.savedQuantity || 0)) {
                     showAlert('Estoque insuficiente!', 'warning');
                     return prev;
                 }
                 return prev.map(item => (item.type === 'part' && item.part?.id === part.id) ? { ...item, quantidade: item.quantidade + 1 } : item);
             }
-            if (part.quantidade_estoque <= 0) {
+            if (!infiniteStockMode && part.quantidade_estoque <= 0) {
                 showAlert('Produto sem estoque!', 'error');
                 return prev;
             }
@@ -183,7 +185,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
                 if (newQtd <= 0) return item;
 
                 if (type === 'part') {
-                    if (newQtd > item.part.quantidade_estoque + (item.savedQuantity || 0)) {
+                    if (!infiniteStockMode && newQtd > item.part.quantidade_estoque + (item.savedQuantity || 0)) {
                         showAlert('Não há estoque suficiente!', 'warning');
                         return item;
                     }

@@ -16,7 +16,8 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
         estoque_minimo: '',
         estoque_maximo: '',
         image_url: '',
-        identificacao_ano: ''
+        identificacao_ano: '',
+        is_hidden: false
     });
 
     useEffect(() => {
@@ -30,7 +31,8 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
                     fornecedor_id: initialData.fornecedor_id || '',
                     modelos_compativeis: initialData.modelos_compativeis || [],
                     estoque_minimo: initialData.estoque_minimo || '',
-                    estoque_maximo: initialData.estoque_maximo || ''
+                    estoque_maximo: initialData.estoque_maximo || '',
+                    is_hidden: initialData.is_hidden || false
                 });
             } else {
                 setFormData({
@@ -44,7 +46,8 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
                     quantidade_estoque: '',
                     estoque_minimo: '',
                     estoque_maximo: '',
-                    identificacao_ano: ''
+                    identificacao_ano: '',
+                    is_hidden: false
                 });
             }
         }, 0);
@@ -54,8 +57,8 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
     if (!isOpen) return null;
 
     const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
+        const { name, value, type, checked } = e.target;
+        setFormData(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
     };
 
     const handleModelToggle = (modelName) => {
@@ -145,6 +148,22 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
                             <div>
                                 <label className="block text-sm font-semibold text-gray-700 mb-1">Ano de Identificação (Opcional)</label>
                                 <input name="identificacao_ano" value={formData.identificacao_ano} onChange={handleChange} className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm" placeholder="Ex: 2018-2022" />
+                            </div>
+                        </div>
+
+                        {/* Ocultar Produto */}
+                        <div className="flex items-center gap-3 bg-red-50 p-4 rounded-xl border border-red-100">
+                            <input 
+                                type="checkbox" 
+                                id="is_hidden" 
+                                name="is_hidden" 
+                                checked={formData.is_hidden} 
+                                onChange={handleChange} 
+                                className="w-5 h-5 text-red-600 rounded focus:ring-red-500"
+                            />
+                            <div className="flex flex-col">
+                                <label htmlFor="is_hidden" className="text-sm font-bold text-red-900 cursor-pointer">Ocultar Produto do Catálogo</label>
+                                <span className="text-[10px] text-red-700 uppercase tracking-widest font-semibold">O item não aparecerá nas vendas, apenas no inventário para edição.</span>
                             </div>
                         </div>
 
