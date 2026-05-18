@@ -14,6 +14,7 @@ const GeralTab = () => {
         suppliers, addSupplier, removeSupplier,
         motorcycleModels, addMotorcycleModel, removeMotorcycleModel,
         brands, addBrand, removeBrand,
+        infiniteStockMode, toggleInfiniteStock
     } = useSettings();
     const navigate = useNavigate();
     const { showAlert } = useModal();
@@ -279,6 +280,25 @@ const GeralTab = () => {
                                         <button onClick={() => removeBrand(b.id)} className="text-gray-300 hover:text-red-500 transition-all"><Trash2 className="w-3.5 h-3.5" /></button>
                                     </div>
                                 ))}
+                            </div>
+                        </div>
+
+                        {/* Configurações do Sistema */}
+                        <div className="bg-slate-50 rounded-2xl p-5 border border-slate-100">
+                            <h3 className="text-xs font-black text-gray-500 uppercase tracking-widest mb-4 italic">Opções do Sistema</h3>
+                            <div className="flex flex-col gap-3">
+                                <div className="flex items-center justify-between bg-white border border-gray-100 p-4 rounded-xl shadow-sm">
+                                    <div>
+                                        <p className="font-bold text-gray-800 text-sm">Modo Estoque Infinito</p>
+                                        <p className="text-[10px] text-gray-500 uppercase tracking-widest">Ignorar checagem de quantidade ao vender</p>
+                                    </div>
+                                    <button
+                                        onClick={toggleInfiniteStock}
+                                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${infiniteStockMode ? 'bg-blue-600' : 'bg-gray-200'}`}
+                                    >
+                                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${infiniteStockMode ? 'translate-x-6' : 'translate-x-1'}`} />
+                                    </button>
+                                </div>
                             </div>
                         </div>
 

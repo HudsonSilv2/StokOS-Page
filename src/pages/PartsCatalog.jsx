@@ -25,8 +25,9 @@ const PartsCatalog = () => {
     const { showAlert, showConfirm } = useModal();
     const selectedModel = query.get('model') || 'Oficina Geral';
 
-    const [items, setItems] = useState([]);
     const [allData, setAllData] = useState([]);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [showHidden, setShowHidden] = useState(false);
     const [loading, setLoading] = useState(true);
     const [collapsedCategories, setCollapsedCategories] = useState({});
 
@@ -67,7 +68,6 @@ const PartsCatalog = () => {
             showAlert('Erro', 'Não foi possível carregar o catálogo: ' + error.message, 'error');
         } else {
             setAllData(data || []);
-            setItems(data || []);
         }
         setLoading(false);
     }, [store, selectedModel, showAlert]);
@@ -81,17 +81,24 @@ const PartsCatalog = () => {
     }, [selectedModel, store, fetchParts]);
 
     const handleSearch = (term) => {
-        const filtered = allData.filter(item =>
-            item.nome?.toLowerCase().includes(term.toLowerCase()) ||
-            item.marca?.toLowerCase().includes(term.toLowerCase()) ||
-            item.fornecedor?.toLowerCase().includes(term.toLowerCase()) ||
-            item.categoria?.toLowerCase().includes(term.toLowerCase()) ||
-            item.subcategoria?.toLowerCase().includes(term.toLowerCase()) ||
-            item.identificacao_ano?.toLowerCase().includes(term.toLowerCase())
-        );
-
-        setItems(filtered);
+        setSearchTerm(term);
     };
+
+    const items = useMemo(() => {
+        return allData.filter(item => {
+            if (!showHidden && item.is_hidden) return false;
+            
+            if (!searchTerm) return true;
+
+            const term = searchTerm.toLowerCase();
+            return item.nome?.toLowerCase().includes(term) ||
+                item.marca?.toLowerCase().includes(term) ||
+                item.fornecedor?.toLowerCase().includes(term) ||
+                item.categoria?.toLowerCase().includes(term) ||
+                item.subcategoria?.toLowerCase().includes(term) ||
+                item.identificacao_ano?.toLowerCase().includes(term);
+        });
+    }, [allData, searchTerm, showHidden]);
 
     const toggleCategory = (category) => {
         setCollapsedCategories(prev => ({
@@ -253,6 +260,16 @@ const PartsCatalog = () => {
                                 <FileOutput className="w-4 h-4" />
                                 <span className="hidden md:inline">Exportar</span>
                             </motion.button>
+                            <div className="flex items-center gap-2 mr-2">
+                                <label className="flex items-center cursor-pointer gap-2" title="Mostrar itens ocultos">
+                                    <div className="relative">
+                                        <input type="checkbox" className="sr-only" checked={showHidden} onChange={() => setShowHidden(!showHidden)} />
+                                        <div className={`block w-10 h-6 rounded-full transition-colors ${showHidden ? 'bg-blue-600' : 'bg-gray-200'}`}></div>
+                                        <div className={`dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${showHidden ? 'transform translate-x-4' : ''}`}></div>
+                                    </div>
+                                    <span className="text-xs font-bold text-gray-500 hidden lg:inline uppercase tracking-widest">Ocultos</span>
+                                </label>
+                            </div>
                             <motion.button
                                 whileHover={{ scale: 1.02 }}
                                 whileTap={{ scale: 0.95 }}

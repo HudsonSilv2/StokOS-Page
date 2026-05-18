@@ -4,8 +4,8 @@ import { useSettings } from '../context/SettingsContext';
 import { motion } from 'framer-motion';
 
 const PartCard = ({ item, onEdit, onDelete }) => {
-    const { privacyMode } = useSettings();
-    const isLowStock = item.quantidade_estoque <= (item.estoque_minimo || 0);
+    const { privacyMode, infiniteStockMode } = useSettings();
+    const isLowStock = !infiniteStockMode && item.quantidade_estoque <= (item.estoque_minimo || 0);
 
     return (
         <motion.div
@@ -59,13 +59,18 @@ const PartCard = ({ item, onEdit, onDelete }) => {
                         <span className="truncate">{item.categoria}</span>
                     </span>
 
-                    <div className="shrink-0">
-                        {item.quantidade_estoque === 0 ? (
+                    <div className="shrink-0 flex gap-2">
+                        {item.is_hidden && (
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-gray-500 bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-lg">
+                                OCULTO
+                            </span>
+                        )}
+                        {!infiniteStockMode && item.quantidade_estoque === 0 ? (
                             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-rose-700 bg-rose-50 border border-rose-100 px-3 py-1.5 rounded-lg">
                                 <AlertCircle className="w-3.5 h-3.5" />
                                 ESGOTADO
                             </span>
-                        ) : item.quantidade_estoque < (item.estoque_minimo || 1) ? (
+                        ) : !infiniteStockMode && item.quantidade_estoque < (item.estoque_minimo || 1) ? (
                             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-amber-700 bg-amber-50 border border-amber-100 px-3 py-1.5 rounded-lg">
                                 <AlertCircle className="w-3.5 h-3.5" />
                                 REPOSIÇÃO
@@ -73,7 +78,7 @@ const PartCard = ({ item, onEdit, onDelete }) => {
                         ) : (
                             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-emerald-700 bg-emerald-50 border border-emerald-100 px-3 py-1.5 rounded-lg">
                                 <CheckCircle2 className="w-3.5 h-3.5" />
-                                SAUDÁVEL
+                                {infiniteStockMode ? 'INFINITO' : 'SAUDÁVEL'}
                             </span>
                         )}
                     </div>
@@ -99,14 +104,13 @@ const PartCard = ({ item, onEdit, onDelete }) => {
                     )}
                 </div>
 
-                {/* Middle-Right: Stock Box */}
                 <div className="mt-5 flex justify-end">
-                    <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm font-bold shadow-sm ${item.quantidade_estoque > 0
+                    <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm font-bold shadow-sm ${infiniteStockMode || item.quantidade_estoque > 0
                         ? 'bg-blue-50/50 text-blue-700 border-blue-100'
                         : 'bg-rose-50/50 text-rose-700 border-rose-100'
                         }`}>
                         <Box className="w-4.5 h-4.5" />
-                        {item.quantidade_estoque}
+                        {infiniteStockMode ? '∞' : item.quantidade_estoque}
                     </div>
                 </div>
             </div>

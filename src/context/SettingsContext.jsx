@@ -8,8 +8,10 @@ const SettingsContext = createContext();
 
 export function SettingsProvider({ children }) {
     const { store } = useStore();
-    // Privacy mode
     const [privacyMode, setPrivacyMode] = useState(() => localStorage.getItem('privacyMode') === 'true');
+
+    // Infinite Stock Mode (bypasses stock validation)
+    const [infiniteStockMode, setInfiniteStockMode] = useState(() => localStorage.getItem('infiniteStockMode') === 'true');
 
     // Legacy Custom categories state
     const [categories, setCategories] = useState(() => {
@@ -68,10 +70,14 @@ export function SettingsProvider({ children }) {
         localStorage.removeItem('theme');
     }, []);
 
-    // Persist privacy
+    // Persist privacy and infinite stock mode
     useEffect(() => {
         localStorage.setItem('privacyMode', privacyMode.toString());
     }, [privacyMode]);
+
+    useEffect(() => {
+        localStorage.setItem('infiniteStockMode', infiniteStockMode.toString());
+    }, [infiniteStockMode]);
 
     // Persist categories
     useEffect(() => {
@@ -79,6 +85,7 @@ export function SettingsProvider({ children }) {
     }, [categories]);
 
     const togglePrivacy = () => setPrivacyMode(prev => !prev);
+    const toggleInfiniteStock = () => setInfiniteStockMode(prev => !prev);
 
     // --- Legacy Categories Methods ---
     const addCategory = (categoryName) => {
@@ -165,6 +172,7 @@ export function SettingsProvider({ children }) {
     return (
         <SettingsContext.Provider value={{
             privacyMode, togglePrivacy,
+            infiniteStockMode, toggleInfiniteStock,
             categories, addCategory, removeCategory, addSubcategory, removeSubcategory,
             suppliers, addSupplier, removeSupplier,
             motorcycleModels, addMotorcycleModel, removeMotorcycleModel,
