@@ -37,10 +37,10 @@ const PartCard = ({ item, onEdit, onDelete }) => {
 
                 {/* Overlay for Price or Category tag if needed */}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover/img:opacity-100 transition-opacity duration-300 pointer-events-none" />
-                
+
                 {isLowStock && (
                     <div className="absolute top-3 left-3">
-                        <motion.div 
+                        <motion.div
                             animate={{ scale: [1, 1.1, 1] }}
                             transition={{ repeat: Infinity, duration: 2 }}
                             className="bg-amber-500 text-white p-1.5 rounded-lg shadow-lg"

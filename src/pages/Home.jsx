@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Database, LogIn, HardDrive, PackageX, TrendingUp, Settings, ShoppingCart, Pencil, Check, X, AlertTriangle, Users, ShoppingBag, ChevronRight, Activity } from 'lucide-react';
+import { Database, LogIn, HardDrive, PackageX, TrendingUp, Settings, ShoppingCart, Pencil, Check, X, AlertTriangle, Users, ShoppingBag, ChevronRight, Activity, ArrowDownRight } from 'lucide-react';
 import ModelSelectorModal from '../components/ModelSelectorModal';
 import CriticalStockModal from '../components/CriticalStockModal';
 import ComandaModal from '../components/ComandaModal';
@@ -9,7 +9,7 @@ import CashFlowModal from '../components/CashFlowModal';
 import { supabase } from '../supabaseClient';
 import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
 import { useSettings } from '../context/SettingsContext';
-import { ArrowDownRight } from 'lucide-react';
+
 
 import { useStore } from '../context/StoreContext';
 import { useModal } from '../context/ModalContext';
