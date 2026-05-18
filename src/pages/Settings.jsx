@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useStore } from '../context/StoreContext';
 import { useSettings } from '../context/SettingsContext';
 import { supabase } from '../supabaseClient';
+import { motion } from 'framer-motion';
 import { ChevronLeft, Settings as SettingsIcon, Package, User, ShieldAlert, FileOutput, Plus, Trash2, AlertTriangle, ShoppingBag, Download, X, Loader2, Printer, Calendar, TrendingUp, Crown, BarChart3, Wrench, Edit2, Check, FileText, FileSpreadsheet } from 'lucide-react';
 import { formatBRL, downloadCSV, buildReceiptHTML } from '../utils';
 import { toPng } from 'html-to-image';
@@ -396,7 +397,8 @@ const Settings = () => {
                             { id: 'financeiro', label: 'Finanças', icon: ShoppingBag },
                             { id: 'auditoria', label: 'Auditoria', icon: ShieldAlert },
                         ].map((tab) => (
-                            <button
+                            <motion.button
+                                whileTap={{ scale: 0.95 }}
                                 key={tab.id}
                                 onClick={() => setActiveTab(tab.id)}
                                 className={`flex-1 min-w-[100px] sm:min-w-[150px] flex items-center justify-center gap-2 px-4 py-4 sm:py-5 text-[10px] sm:text-xs font-black uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === tab.id
@@ -407,7 +409,7 @@ const Settings = () => {
                                 <tab.icon className="w-4 h-4" />
                                 <span className="hidden xs:inline">{tab.label}</span>
                                 <span className="xs:hidden">{tab.label.split(' ')[0]}</span>
-                            </button>
+                            </motion.button>
                         ))}
                     </nav>
                 </div>

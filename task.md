@@ -1,0 +1,6 @@
+- [x] Implementar Real-time no `SystemAlerts.jsx`
+- [x] Adicionar feedback tátil no `Header.jsx`
+- [x] Adicionar feedback tátil no `Settings.jsx`
+- [x] Adicionar feedback tátil no `PartsCatalog.jsx`
+- [x] Adicionar feedback tátil na `Home.jsx`
+- [ ] Planejar melhoria na tela de Login

@@ -16,8 +16,7 @@ import { useModal } from '../context/ModalContext';
 
 const Home = () => {
     const { showAlert } = useModal();
-    const { user, profile, store, isLoading, login, logout } = useStore();
-
+    const { user, profile, store, isLoading, login, logout, loginWithMagicLink } = useStore();
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [loginError, setLoginError] = useState(false);
@@ -184,7 +183,6 @@ const Home = () => {
 
     const [loginMethod, setLoginMethod] = useState('password'); // 'password' or 'magic_link'
     const [magicLinkSent, setMagicLinkSent] = useState(false);
-    const { loginWithMagicLink } = useStore();
 
     const handleLogin = async (e) => {
         e.preventDefault();
@@ -240,10 +238,22 @@ const Home = () => {
 
     if (!user) {
         return (
-            <div className="flex-1 flex flex-col items-center justify-center bg-slate-50 min-h-screen p-4 animate-fade-in">
-                <div className="w-full max-w-sm bg-white border border-gray-200 rounded-2xl shadow-xl shadow-gray-200/50 p-8 flex flex-col items-center">
-
-                    <img src={store?.logo_url || "/stokos_icon.png"} alt="Store Logo" className="w-auto h-20 object-contain mb-8 origin-bottom hover:scale-105 transition-transform rounded-xl" />
+            <div className="flex-1 flex flex-col items-center justify-center bg-slate-50 min-h-screen p-4 overflow-hidden relative">
+                {/* Decorative background elements for premium feel */}
+                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-600 via-indigo-500 to-blue-600"></div>
+                
+                <motion.div 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, ease: "easeOut" }}
+                    className="w-full max-w-sm bg-white border border-gray-200 rounded-3xl shadow-2xl shadow-gray-200/60 p-8 flex flex-col items-center relative z-10"
+                >
+                    <motion.img 
+                        whileHover={{ scale: 1.05 }}
+                        src={store?.logo_url || "/stokos_icon.png"} 
+                        alt="Store Logo" 
+                        className="w-auto h-20 object-contain mb-8 rounded-2xl drop-shadow-sm" 
+                    />
 
                     <div className="w-full flex flex-col gap-1 text-center mb-8">
                         <h1 className="text-2xl font-black text-gray-900 tracking-tight">
@@ -253,79 +263,116 @@ const Home = () => {
                     </div>
 
                     {/* Login Method Toggle */}
-                    <div className="w-full flex p-1 bg-slate-100 rounded-xl mb-6">
-                        <button
+                    <div className="w-full flex p-1.5 bg-slate-100 rounded-2xl mb-8">
+                        <motion.button
+                            whileTap={{ scale: 0.97 }}
                             onClick={() => { setLoginMethod('magic_link'); setMagicLinkSent(false); }}
-                            className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${loginMethod === 'magic_link' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+                            className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all ${loginMethod === 'magic_link' ? 'bg-white shadow-md text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
                         >
                             Link por E-mail
-                        </button>
-                        <button
+                        </motion.button>
+                        <motion.button
+                            whileTap={{ scale: 0.97 }}
                             onClick={() => setLoginMethod('password')}
-                            className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${loginMethod === 'password' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+                            className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all ${loginMethod === 'password' ? 'bg-white shadow-md text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
                         >
                             Login Manual
-                        </button>
+                        </motion.button>
                     </div>
 
-                    {magicLinkSent ? (
-                        <div className="text-center animate-in fade-in zoom-in">
-                            <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mb-4 mx-auto">
-                                <Check className="w-8 h-8 text-blue-500" />
-                            </div>
-                            <h3 className="text-lg font-bold text-gray-900 mb-2">E-mail Enviado!</h3>
-                            <p className="text-sm text-gray-500 mb-6">Enviamos um link de acesso para <strong>{username}</strong>. Verifique sua caixa de entrada e spam.</p>
-                            <button onClick={() => setMagicLinkSent(false)} className="text-sm font-bold text-blue-600 hover:underline">Tentar outro e-mail</button>
-                        </div>
-                    ) : (
-                        <form onSubmit={loginMethod === 'password' ? handleLogin : handleMagicLink} className="w-full space-y-5">
-                            <div>
-                                <label className="block text-[11px] font-black text-gray-500 uppercase tracking-widest mb-1.5 ml-1">Seu E-mail</label>
-                                <input
-                                    type="email"
-                                    required
-                                    className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium text-gray-900 outline-none"
-                                    value={username}
-                                    onChange={e => setUsername(e.target.value)}
-                                    placeholder="exemplo@oficina.com"
-                                />
-                            </div>
-
-                            {loginMethod === 'password' && (
+                    <AnimatePresence mode="wait">
+                        {magicLinkSent ? (
+                            <motion.div 
+                                key="magic-sent"
+                                initial={{ opacity: 0, scale: 0.95 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.95 }}
+                                className="text-center w-full"
+                            >
+                                <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mb-6 mx-auto">
+                                    <Check className="w-10 h-10 text-blue-500" />
+                                </div>
+                                <h3 className="text-xl font-bold text-gray-900 mb-3">E-mail Enviado!</h3>
+                                <p className="text-sm text-gray-500 mb-8 leading-relaxed">
+                                    Enviamos um link de acesso para <br/>
+                                    <strong className="text-gray-800">{username}</strong>.
+                                </p>
+                                <button 
+                                    onClick={() => setMagicLinkSent(false)} 
+                                    className="text-sm font-bold text-blue-600 hover:text-blue-700 transition-colors"
+                                >
+                                    Tentar outro e-mail
+                                </button>
+                            </motion.div>
+                        ) : (
+                            <motion.form 
+                                key={loginMethod}
+                                initial={{ opacity: 0, x: 10 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                exit={{ opacity: 0, x: -10 }}
+                                transition={{ duration: 0.2 }}
+                                onSubmit={loginMethod === 'password' ? handleLogin : handleMagicLink} 
+                                className="w-full space-y-5"
+                            >
                                 <div>
-                                    <label className="block text-[11px] font-black text-gray-500 uppercase tracking-widest mb-1.5 ml-1">Senha</label>
+                                    <label className="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-2 ml-1">E-mail de Acesso</label>
                                     <input
-                                        type="password"
+                                        type="email"
                                         required
-                                        className="w-full px-4 py-3 bg-slate-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium text-gray-900 outline-none"
-                                        value={password}
-                                        onChange={e => setPassword(e.target.value)}
-                                        placeholder="••••••••"
+                                        className="w-full px-4 py-3.5 bg-slate-50 border border-gray-200 rounded-2xl focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium text-gray-900 outline-none placeholder:text-gray-300"
+                                        value={username}
+                                        onChange={e => setUsername(e.target.value)}
+                                        placeholder="seu@email.com"
                                     />
                                 </div>
-                            )}
 
-                            {loginError && (
-                                <p className="text-red-500 bg-red-50 p-3 rounded-lg border border-red-100/50 text-xs font-bold text-center mt-2 animate-pulse">
-                                    {loginMethod === 'password' ? 'Credenciais inválidas.' : 'Erro ao enviar link. Verifique o e-mail.'}
-                                </p>
-                            )}
-
-                            <button
-                                type="submit"
-                                disabled={isLoggingIn}
-                                className={`w-full bg-blue-600 hover:bg-blue-700 active:scale-95 active:bg-blue-800 text-white font-bold py-3.5 px-4 rounded-xl flex items-center justify-center gap-2 transition-all mt-4 shadow-md shadow-blue-600/20 ${isLoggingIn ? 'opacity-70 cursor-not-allowed' : ''}`}
-                            >
-                                {isLoggingIn ? (
-                                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                                ) : (
-                                    <LogIn className="w-5 h-5" />
+                                {loginMethod === 'password' && (
+                                    <motion.div
+                                        initial={{ opacity: 0, height: 0 }}
+                                        animate={{ opacity: 1, height: 'auto' }}
+                                        exit={{ opacity: 0, height: 0 }}
+                                    >
+                                        <label className="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-2 ml-1">Senha</label>
+                                        <input
+                                            type="password"
+                                            required
+                                            className="w-full px-4 py-3.5 bg-slate-50 border border-gray-200 rounded-2xl focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium text-gray-900 outline-none placeholder:text-gray-300"
+                                            value={password}
+                                            onChange={e => setPassword(e.target.value)}
+                                            placeholder="••••••••"
+                                        />
+                                    </motion.div>
                                 )}
-                                {isLoggingIn ? 'Processando...' : (loginMethod === 'password' ? 'Entrar Manualmente' : 'Receber Link por E-mail')}
-                            </button>
-                        </form>
-                    )}
-                </div>
+
+                                {loginError && (
+                                    <motion.div 
+                                        initial={{ x: -4, opacity: 0 }}
+                                        animate={{ x: [0, -4, 4, -4, 4, 0], opacity: 1 }}
+                                        className="text-red-500 bg-red-50/50 p-4 rounded-2xl border border-red-100 text-xs font-bold text-center flex items-center justify-center gap-2"
+                                    >
+                                        <AlertTriangle className="w-4 h-4" />
+                                        {loginMethod === 'password' ? 'Credenciais inválidas.' : 'Erro ao enviar link. Verifique o e-mail.'}
+                                    </motion.div>
+                                )}
+
+                                <motion.button
+                                    whileHover={{ scale: 1.01 }}
+                                    whileTap={{ scale: 0.98 }}
+                                    type="submit"
+                                    disabled={isLoggingIn}
+                                    className={`w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-4 rounded-2xl flex items-center justify-center gap-2 transition-all mt-4 shadow-lg shadow-blue-600/25 ${isLoggingIn ? 'opacity-70 cursor-not-allowed' : ''}`}
+                                >
+                                    {isLoggingIn ? (
+                                        <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                                    ) : (
+                                        <LogIn className="w-5 h-5" />
+                                    )}
+                                    {isLoggingIn ? 'Autenticando...' : (loginMethod === 'password' ? 'Entrar no Sistema' : 'Enviar Link de Acesso')}
+                                </motion.button>
+                            </motion.form>
+                        )}
+                    </AnimatePresence>
+                </motion.div>
 
                 <div className="mt-16 flex flex-col items-center opacity-70 hover:opacity-100 transition-opacity">
                     <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">Tecnologia desenvolvida por</span>
@@ -369,7 +416,9 @@ const Home = () => {
                     </div>
                 </div>
                 <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 border-gray-100 pt-3 sm:pt-0">
-                    <button
+                    <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
                         onClick={() => navigate('/settings')}
                         title="Configurações do Sistema"
                         className="flex items-center gap-2 p-2.5 text-gray-500 hover:text-blue-600 bg-white/80 backdrop-blur-md border border-gray-100 hover:border-blue-200 rounded-2xl transition-all duration-300 group shadow-sm hover:shadow-lg hover:shadow-blue-500/10"
@@ -382,10 +431,15 @@ const Home = () => {
                             <Settings className="w-5 h-5" />
                         </motion.div>
                         <span className="text-[10px] font-bold uppercase tracking-widest sm:hidden">Ajustes</span>
-                    </button>
-                    <button onClick={handleLogout} className="text-[11px] font-black bg-white border border-gray-200 shadow-sm px-6 py-2 rounded-xl text-gray-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-all flex items-center gap-2 active:scale-95 uppercase tracking-widest">
+                    </motion.button>
+                    <motion.button 
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={handleLogout} 
+                        className="text-[11px] font-black bg-white border border-gray-200 shadow-sm px-6 py-2 rounded-xl text-gray-600 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-all flex items-center gap-2 uppercase tracking-widest"
+                    >
                         Sair do Sistema
-                    </button>
+                    </motion.button>
                 </div>
             </div>
 
@@ -408,13 +462,15 @@ const Home = () => {
                         Gerencie seu estoque de peças, controle fornecedores e visualize o fluxo financeiro da sua oficina em tempo real.
                     </p>
 
-                    <button
+                    <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.95 }}
                         onClick={handleOpenModal}
-                        className="w-full md:w-auto bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold py-4 px-10 rounded-2xl flex items-center justify-center gap-3 transition-all shadow-md shadow-blue-600/20 text-lg relative z-10"
+                        className="w-full md:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-10 rounded-2xl flex items-center justify-center gap-3 transition-all shadow-md shadow-blue-600/20 text-lg relative z-10"
                     >
                         <HardDrive className="w-6 h-6" />
                         Acessar Inventário
-                    </button>
+                    </motion.button>
                 </div>
 
                 {/* Surprise: Quick Analytics Dashboard Widget */}
@@ -707,17 +763,19 @@ const Home = () => {
                 onSuccess={() => setRefreshTrigger(prev => prev + 1)}
             />
 
-            <button
+            <motion.button
+                whileHover={{ scale: 1.1, rotate: 5 }}
+                whileTap={{ scale: 0.9 }}
                 onClick={() => {
                     setEditingComandaId(null);
                     setIsComandaOpen(true);
                 }}
-                className="fixed bottom-6 right-6 md:bottom-8 md:right-8 w-16 h-16 bg-[#FF3F00] hover:bg-[#E63900] active:scale-95 text-white rounded-2xl shadow-xl shadow-[#FF3F00]/30 flex items-center justify-center transition-all z-40 group"
+                className="fixed bottom-6 right-6 md:bottom-8 md:right-8 w-16 h-16 bg-[#FF3F00] hover:bg-[#E63900] text-white rounded-2xl shadow-xl shadow-[#FF3F00]/30 flex items-center justify-center transition-all z-40 group"
                 title="Novo Atendimento (Moto/Bike)"
             >
                 <ShoppingCart className="w-6 h-6 group-hover:scale-110 transition-transform" />
                 <span className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-[10px] font-black px-2 py-0.5 rounded-full border border-yellow-200">OS</span>
-            </button>
+            </motion.button>
         </div>
     );
 };
