@@ -121,7 +121,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
                     .or(`nome.ilike.%${searchTerm}%,marca.ilike.%${searchTerm}%,categoria.ilike.%${searchTerm}%`)
                     .limit(20);
                 
-                const visibleResults = (data || []).filter(p => !p.is_hidden).slice(0, 10);
+                const visibleResults = (data || []).filter(p => p.ativo !== false).slice(0, 10);
                 setSearchResults(visibleResults);
             } else {
                 setSearchResults([]);

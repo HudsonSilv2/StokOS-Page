@@ -86,7 +86,8 @@ const PartsCatalog = () => {
 
     const items = useMemo(() => {
         return allData.filter(item => {
-            if (!showHidden && item.is_hidden) return false;
+            // Filter by hidden status (if item.ativo === false, it is hidden)
+            if (!showHidden && item.ativo === false) return false;
             
             if (!searchTerm) return true;
 

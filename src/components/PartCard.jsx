@@ -60,8 +60,9 @@ const PartCard = ({ item, onEdit, onDelete }) => {
                     </span>
 
                     <div className="shrink-0 flex gap-2">
-                        {item.is_hidden && (
+                        {item.ativo === false && (
                             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-gray-500 bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-lg">
+                                <EyeOff className="w-3.5 h-3.5" />
                                 OCULTO
                             </span>
                         )}

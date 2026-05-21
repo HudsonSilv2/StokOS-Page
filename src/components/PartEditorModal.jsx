@@ -13,11 +13,11 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
         modelos_compativeis: [],
         valor: '',
         quantidade_estoque: '',
-        estoque_minimo: '',
-        estoque_maximo: '',
+        estoque_minimo: 0,
+        estoque_maximo: 0,
         image_url: '',
         identificacao_ano: '',
-        is_hidden: false
+        ativo: true
     });
 
     useEffect(() => {
@@ -30,9 +30,9 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
                     marca: initialData.marca || '',
                     fornecedor_id: initialData.fornecedor_id || '',
                     modelos_compativeis: initialData.modelos_compativeis || [],
-                    estoque_minimo: initialData.estoque_minimo || '',
-                    estoque_maximo: initialData.estoque_maximo || '',
-                    is_hidden: initialData.is_hidden || false
+                    estoque_minimo: initialData.estoque_minimo || 0,
+                    estoque_maximo: initialData.estoque_maximo || 0,
+                    ativo: initialData.ativo !== undefined ? initialData.ativo : true
                 });
             } else {
                 setFormData({
@@ -44,10 +44,10 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
                     modelos_compativeis: [],
                     valor: '',
                     quantidade_estoque: '',
-                    estoque_minimo: '',
-                    estoque_maximo: '',
+                    estoque_minimo: 0,
+                    estoque_maximo: 0,
                     identificacao_ano: '',
-                    is_hidden: false
+                    ativo: true
                 });
             }
         }, 0);
@@ -152,19 +152,17 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
                         </div>
 
                         {/* Ocultar Produto */}
-                        <div className="flex items-center gap-3 bg-red-50 p-4 rounded-xl border border-red-100">
+                        <div className="flex items-center gap-2 p-3 bg-red-50 rounded-lg border border-red-100">
                             <input 
                                 type="checkbox" 
-                                id="is_hidden" 
-                                name="is_hidden" 
-                                checked={formData.is_hidden} 
-                                onChange={handleChange} 
-                                className="w-5 h-5 text-red-600 rounded focus:ring-red-500"
+                                id="ativo" 
+                                name="ativo" 
+                                checked={!formData.ativo} 
+                                onChange={(e) => setFormData(prev => ({ ...prev, ativo: !e.target.checked }))}
+                                className="w-4 h-4 text-red-600 rounded border-red-300 focus:ring-red-500 cursor-pointer"
                             />
-                            <div className="flex flex-col">
-                                <label htmlFor="is_hidden" className="text-sm font-bold text-red-900 cursor-pointer">Ocultar Produto do Catálogo</label>
-                                <span className="text-[10px] text-red-700 uppercase tracking-widest font-semibold">O item não aparecerá nas vendas, apenas no inventário para edição.</span>
-                            </div>
+                            <label htmlFor="ativo" className="text-sm font-bold text-red-900 cursor-pointer">Ocultar Produto do Catálogo</label>
+                            <span className="text-xs text-red-600 ml-1">(Não aparece nas vendas)</span>
                         </div>
 
                         {/* Modelos de Motos (Multiselect) */}
