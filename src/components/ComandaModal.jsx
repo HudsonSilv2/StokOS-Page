@@ -27,6 +27,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
     const [showCustomerResults, setShowCustomerResults] = useState(false);
     const [step, setStep] = useState(1);
     const [isDownloading, setIsDownloading] = useState(false);
+    const [showPreview, setShowPreview] = useState(false);
 
     // Load existing comanda if initialComandaId is provided
     const loadExistingComanda = useCallback(async (id) => {
@@ -604,7 +605,6 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
             setIsDownloading(false);
         }
     };
-
     const handleCloseFull = () => {
         setCart([]);
         setSearchTerm('');
@@ -613,10 +613,38 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
         setSelectedCustomer(null);
         setCustomerSearch('');
         setStep(1);
+        setShowPreview(false);
         onClose();
     };
 
     const currentTotal = cart.reduce((acc, item) => acc + (item.quantidade * item.preco_aplicado), 0);
+
+    const getPreviewData = () => {
+        const subtotal = currentTotal;
+        const desc = parseFloat(discount) || 0;
+        const acr = parseFloat(increment) || 0;
+        const totalValue = Math.max(0, subtotal - desc + acr);
+
+        return {
+            comandaId: initialComandaId || 'NOVA-VENDA',
+            customerName: selectedCustomer ? selectedCustomer.name : customerSearch,
+            data: new Date().toISOString(),
+            pagamento: paymentMethods.length > 0 ? paymentMethods.join(', ') : 'Pendente',
+            subtotal,
+            desconto: desc,
+            acrescimo: acr,
+            total: totalValue,
+            items: cart.map(item => {
+                const isPart = item.type === 'part';
+                const name = isPart ? (item.part?.nome || 'PEÇA DESCONHECIDA') : (item.service?.name || 'SERVIÇO DESCONHECIDO');
+                return {
+                    nome: name,
+                    qtd: item.quantidade,
+                    total: item.quantidade * item.preco_aplicado
+                };
+            })
+        };
+    };
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-gray-900/60 backdrop-blur-sm animate-fade-in">
@@ -901,7 +929,91 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
                         </div>
                     ) : (
                         /* STEP 2: PAGAMENTO */
-                        <div className="flex-1 flex flex-col overflow-hidden bg-slate-50">
+                        <div className="flex-1 flex flex-col overflow-hidden bg-slate-50 relative">
+                            {showPreview && (
+                                <div className="absolute inset-0 z-50 bg-gray-900/40 backdrop-blur-sm flex flex-col items-center justify-start p-4 sm:p-8 overflow-y-auto">
+                                    <div className="w-full max-w-md bg-white border border-gray-200 shadow-2xl rounded-2xl overflow-hidden animate-in zoom-in-95">
+                                        <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                                            <h3 className="font-black text-gray-900 flex items-center gap-2">
+                                                <FileText className="w-4 h-4 text-blue-500" />
+                                                Prévia do Recibo
+                                            </h3>
+                                            <button onClick={() => setShowPreview(false)} className="p-2 bg-white rounded-lg border border-gray-200 text-gray-400 hover:text-gray-900 transition-colors">
+                                                <X className="w-4 h-4" />
+                                            </button>
+                                        </div>
+                                        {(() => {
+                                            const prevData = getPreviewData();
+                                            return (
+                                                <div className="p-6 bg-white font-sans text-black" style={{ minHeight: '400px' }}>
+                                                    <div className="text-center border-b border-dashed border-black pb-4 mb-4">
+                                                        <h2 className="text-xl font-black leading-none mb-1 text-black tracking-tighter">{store?.name?.toUpperCase() || 'STOKOS ERP'}</h2>
+                                                        <p className="text-[10px] font-black text-black">COMPROVANTE NÃO FISCAL</p>
+                                                        <div className="mt-4 text-[10px] font-bold text-black space-y-0.5 text-left border-t border-dashed border-black pt-4">
+                                                            <div className="flex justify-between"><span>DATA:</span> <span>{new Date(prevData.data).toLocaleString('pt-BR')}</span></div>
+                                                            <div className="flex justify-between"><span>DOC:</span> <span>{prevData.comandaId.split('-')[0].toUpperCase()}</span></div>
+                                                            <div className="flex justify-between"><span>PGTO:</span> <span>{prevData.pagamento}</span></div>
+                                                            <div className="flex justify-between font-black"><span>CLIENTE:</span> <span>{prevData.customerName?.toUpperCase() || 'CONSUMIDOR'}</span></div>
+                                                        </div>
+                                                    </div>
+
+                                                    <table className="w-full text-left text-[11px] mb-4 text-black">
+                                                        <thead>
+                                                            <tr className="border-b border-dashed border-black uppercase text-black">
+                                                                <th className="py-1 font-black text-black">Item</th>
+                                                                <th className="py-1 text-center font-black text-black">Qtd</th>
+                                                                <th className="py-1 text-right font-black text-black">Total</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody className="divide-y divide-dashed divide-black">
+                                                            {prevData.items.map((item, idx) => (
+                                                                <tr key={idx}>
+                                                                    <td className="py-2 text-[10px] leading-tight pr-2">{item.nome}</td>
+                                                                    <td className="py-2 text-center">{item.qtd}</td>
+                                                                    <td className="py-2 text-right">R$ {item.total.toFixed(2)}</td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+
+                                                    <div className="border-t border-dashed border-black pt-4 text-right text-black">
+                                                        <div className="space-y-0.5">
+                                                            {(prevData.desconto > 0 || prevData.acrescimo > 0) && (
+                                                                <div className="text-[10px] flex justify-between font-black text-black">
+                                                                    <span>Subtotal:</span>
+                                                                    <span>R$ {prevData.subtotal.toFixed(2)}</span>
+                                                                </div>
+                                                            )}
+                                                            {prevData.desconto > 0 && (
+                                                                <div className="text-[10px] flex justify-between font-black text-black">
+                                                                    <span>Desconto:</span>
+                                                                    <span>- R$ {prevData.desconto.toFixed(2)}</span>
+                                                                </div>
+                                                            )}
+                                                            {prevData.acrescimo > 0 && (
+                                                                <div className="text-[10px] flex justify-between font-black text-black">
+                                                                    <span>Acréscimo:</span>
+                                                                    <span>+ R$ {prevData.acrescimo.toFixed(2)}</span>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                        <div className="text-base font-black flex justify-between items-end pt-2 text-black mt-2 border-t border-black/10">
+                                                            <span className="text-[10px] mb-1">TOTAL:</span>
+                                                            <span>{prevData.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })()}
+                                        <div className="p-4 bg-gray-50 border-t border-gray-100 flex gap-3">
+                                            <button onClick={() => setShowPreview(false)} className="flex-1 py-3 bg-white border border-gray-200 text-gray-700 font-black rounded-xl text-xs uppercase tracking-widest hover:bg-gray-50 transition-colors shadow-sm">
+                                                Voltar ao Pagamento
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
                             <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-8">
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
@@ -1158,6 +1270,14 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
                                             Cancelar
                                         </button>
                                     )}
+
+                                    <button
+                                        onClick={() => setShowPreview(true)}
+                                        className="flex items-center gap-2 px-4 py-2 text-blue-500 hover:text-blue-700 font-black text-[11px] uppercase tracking-widest transition-all disabled:opacity-50"
+                                    >
+                                        <FileText className="w-4 h-4" />
+                                        Prévia Recibo
+                                    </button>
                                 </div>
 
                                 {/* primary actions */}
