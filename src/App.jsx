@@ -14,15 +14,15 @@ import { AnimatePresence } from 'framer-motion';
 const PartsCatalog = React.lazy(() => import('./pages/PartsCatalog'));
 const Settings = React.lazy(() => import('./pages/Settings'));
 const Customers = React.lazy(() => import('./pages/Customers'));
-const ShoppingList = React.lazy(() => import('./pages/ShoppingList'));
+// const ShoppingList = React.lazy(() => import('./pages/ShoppingList'));
 
 const PageLoader = () => (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-4">
-            <div className="w-10 h-10 border-4 border-blue-600/20 border-t-blue-600 rounded-full animate-spin"></div>
-            <p className="text-gray-400 text-[10px] font-bold uppercase tracking-widest">Carregando módulo...</p>
-        </div>
+  <div className="min-h-screen flex items-center justify-center bg-slate-50">
+    <div className="flex flex-col items-center gap-4">
+      <div className="w-10 h-10 border-4 border-blue-600/20 border-t-blue-600 rounded-full animate-spin"></div>
+      <p className="text-gray-400 text-[10px] font-bold uppercase tracking-widest">Carregando módulo...</p>
     </div>
+  </div>
 );
 
 function App() {
@@ -43,7 +43,7 @@ function App() {
                       <Route path="/catalog" element={<PageTransition><PartsCatalog /></PageTransition>} />
                       <Route path="/settings" element={<PageTransition><Settings /></PageTransition>} />
                       <Route path="/customers" element={<PageTransition><Customers /></PageTransition>} />
-                      <Route path="/shopping-list" element={<PageTransition><ShoppingList /></PageTransition>} />
+                      {/* <Route path="/shopping-list" element={<PageTransition><ShoppingList /></PageTransition>} /> */}
                     </Routes>
                   </AnimatePresence>
                 </Suspense>

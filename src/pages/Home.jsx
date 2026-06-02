@@ -617,33 +617,7 @@ const Home = () => {
                         </div>
                     </div>
 
-                    <div
-                        onClick={() => setIsCriticalModalOpen(true)}
-                        className="relative bg-white border border-gray-200 rounded-[1.5rem] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.03)] flex items-center gap-5 overflow-hidden group hover:border-red-300 hover:shadow-md transition-all cursor-pointer"
-                    >
-                        {(stats.lowStock > 0 || stats.warningStock > 0) && (
-                            <div className={`absolute top-0 left-0 w-1.5 h-full ${stats.lowStock > 0 ? 'bg-red-500' : 'bg-amber-400'}`}></div>
-                        )}
-
-                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center border transition-colors ${stats.lowStock > 0 ? 'bg-red-50 border-red-100 text-red-600 group-hover:bg-red-100' : (stats.warningStock > 0 ? 'bg-amber-50 border-amber-100 text-amber-600' : 'bg-slate-50 border-gray-100 text-gray-400')}`}>
-                            <PackageX className="w-6 h-6" />
-                        </div>
-                        <div className="flex-1">
-                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Análise de Reposição</p>
-                            <div className="flex items-baseline gap-2">
-                                <h3 className="text-3xl font-black text-gray-900 tracking-tight">
-                                    {stats.lowStock}
-                                </h3>
-                                <span className="text-[10px] font-black text-red-600 uppercase tracking-tighter bg-red-50 px-2 py-0.5 rounded-full">Esgotados</span>
-                            </div>
-                            {stats.warningStock > 0 && (
-                                <p className="text-[10px] font-bold text-amber-600 mt-1 flex items-center gap-1">
-                                    <AlertTriangle className="w-3 h-3" />
-                                    {stats.warningStock} itens em alerta (abaixo do mín.)
-                                </p>
-                            )}
-                        </div>
-                    </div>
+{/* Widget Análise de Reposição - OCULTADO */}
 
                 </div>
 
@@ -676,49 +650,43 @@ const Home = () => {
                                     setEditingComandaId(comanda.id);
                                     setIsComandaOpen(true);
                                 }}
-                                className="glass-card p-6 cursor-pointer group hover:bg-white/80 transition-all duration-500 relative overflow-hidden"
+                                className="bg-white border border-gray-200 rounded-[1.5rem] p-6 cursor-pointer group hover:border-blue-300 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] transition-all duration-300 flex flex-col h-full"
                             >
-                                {/* Decorative Gradient Blur */}
-                                <div className="absolute -right-4 -top-4 w-24 h-24 bg-amber-100/30 rounded-full blur-2xl group-hover:bg-amber-200/40 transition-colors"></div>
-
-                                <div className="relative z-10">
-                                    <div className="flex justify-between items-start mb-6">
-                                        <div className="flex items-center gap-4">
-                                            <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-gray-400 group-hover:text-amber-500 group-hover:scale-110 shadow-sm border border-gray-100 transition-all duration-500">
-                                                <Activity className="w-6 h-6" />
-                                            </div>
-                                            <div className="flex flex-col">
-                                                <span className="text-[10px] font-black text-amber-500/60 uppercase tracking-widest tabular-nums mb-1">
-                                                    OS {comanda.id.slice(0, 5)}
-                                                </span>
-                                                <h3 className="text-base font-black text-gray-800 group-hover:text-gray-900 transition-colors truncate max-w-[140px]">
-                                                    {comanda.customers?.name || 'Cliente Avulso'}
-                                                </h3>
-                                            </div>
+                                <div className="flex justify-between items-start mb-5">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center text-gray-400 group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors border border-gray-100 flex-shrink-0">
+                                            <ShoppingCart className="w-5 h-5" />
                                         </div>
-                                        <div className="text-right">
-                                            <span className="text-lg font-black text-gray-900 block leading-none mb-1 group-hover:text-amber-600 transition-colors">
-                                                {comanda.total_value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                        <div className="flex flex-col min-w-0">
+                                            <h3 className="text-base font-black text-gray-900 leading-tight truncate">
+                                                {comanda.customers?.name || 'Cliente Avulso'}
+                                            </h3>
+                                            <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest tabular-nums mt-0.5">
+                                                OS {comanda.id.slice(0, 5)}
                                             </span>
-                                            <span className="text-[9px] font-black text-gray-400 uppercase tracking-tighter">Total Parcial</span>
                                         </div>
                                     </div>
-
-                                    <div className="bg-white/40 backdrop-blur-sm border border-white/60 rounded-2xl p-4 group-hover:border-amber-200/50 transition-colors">
-                                        <div className="flex items-center gap-2 mb-2">
-                                            <div className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></div>
-                                            <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Veículo</span>
-                                        </div>
-                                        <p className="text-xs font-black text-gray-700 leading-relaxed italic">
-                                            {comanda.notes || 'Identificação não informada'}
-                                        </p>
+                                </div>
+                                
+                                <div className="bg-slate-50 rounded-xl p-3 mb-5 flex-1">
+                                    <div className="flex items-center gap-2 mb-1.5">
+                                        <div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
+                                        <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Identificação / Veículo</span>
                                     </div>
+                                    <p className="text-xs font-medium text-gray-600 line-clamp-2">
+                                        {comanda.notes || 'Não informada'}
+                                    </p>
+                                </div>
 
-                                    <div className="mt-5 flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity transform translate-y-2 group-hover:translate-y-0 duration-500">
-                                        <span className="text-[10px] font-black text-amber-600 uppercase tracking-widest flex items-center gap-2">
-                                            Editar Atendimento
-                                            <ChevronRight className="w-3 h-3" />
+                                <div className="flex items-center justify-between pt-4 border-t border-gray-100 mt-auto">
+                                    <div className="flex flex-col">
+                                        <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-0.5">Total Parcial</span>
+                                        <span className="text-lg font-black text-gray-900 leading-none">
+                                            {comanda.total_value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                                         </span>
+                                    </div>
+                                    <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center opacity-0 group-hover:opacity-100 -translate-x-2 group-hover:translate-x-0 transition-all duration-300">
+                                        <ChevronRight className="w-4 h-4" />
                                     </div>
                                 </div>
                             </div>

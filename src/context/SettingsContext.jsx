@@ -113,9 +113,13 @@ export function SettingsProvider({ children }) {
 
     // --- Relational Methods (Supabase) ---
     const addSupplier = async (name) => {
-        if (!store) return;
+        if (!store) return null;
         const { data, error } = await supabase.from('suppliers').insert([{ name, store_id: store.id }]).select();
-        if (data && !error) setSuppliers(prev => [...prev, data[0]].sort((a, b) => a.name.localeCompare(b.name)));
+        if (data && !error) {
+            setSuppliers(prev => [...prev, data[0]].sort((a, b) => a.name.localeCompare(b.name)));
+            return data[0]; // return created record so callers can access generated ID
+        }
+        return null;
     };
     const removeSupplier = async (id) => {
         const { error } = await supabase.from('suppliers').delete().eq('id', id);
