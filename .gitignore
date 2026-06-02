@@ -24,3 +24,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+test_*.js
+spec.json
+src/test_dump.js
