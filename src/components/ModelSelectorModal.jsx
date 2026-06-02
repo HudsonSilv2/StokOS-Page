@@ -37,28 +37,26 @@ const ModelSelectorModal = ({ isOpen, onClose, onSelect }) => {
             {/* Modal Surface */}
             <div className="bg-white w-full sm:max-w-lg sm:rounded-[32px] rounded-t-[32px] h-[85vh] sm:h-auto sm:max-h-[85vh] flex flex-col relative transform transition-all shadow-2xl overflow-hidden animate-slide-up">
 
-                {/* Header */}
-                <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white z-10">
-                    <h2 className="text-2xl font-bold text-[#1A1A1A]">Selecione a Moto</h2>
-                    <button
-                        onClick={onClose}
-                        className="p-2 rounded-full hover:bg-gray-100 active:bg-gray-200 transition-colors text-gray-500"
-                        aria-label="Close"
-                    >
-                        <X className="w-5 h-5" />
-                    </button>
-                </div>
-
-                {/* Search Input */}
-                <div className="px-6 py-4 bg-gray-50 border-b border-gray-100 sticky top-[73px] z-10">
+                {/* Header & Search Integrated */}
+                <div className="px-6 py-5 border-b border-gray-100 sticky top-0 bg-white z-10">
+                    <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-2xl font-black text-gray-900 tracking-tight">Selecione a Moto</h2>
+                        <button
+                            onClick={onClose}
+                            className="p-2 rounded-full hover:bg-gray-100 active:bg-gray-200 transition-colors text-gray-500"
+                            aria-label="Close"
+                        >
+                            <X className="w-5 h-5" />
+                        </button>
+                    </div>
                     <div className="relative">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-blue-500" />
                         <input
                             type="text"
                             placeholder="Buscar modelo..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-12 pr-4 py-3 bg-white border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#FF3F00]/20 focus:border-[#FF3F00] transition-shadow text-[#1A1A1A] font-medium"
+                            className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border-transparent rounded-2xl focus:outline-none focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-gray-900 font-medium placeholder-gray-400"
                         />
                     </div>
                 </div>
