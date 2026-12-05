@@ -9,6 +9,9 @@ export function StoreProvider({ children }) {
     const [profile, setProfile] = useState(null);
     const [store, setStore] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
+    // Set when the logged user has no store linked (or the store can't be read).
+    // We never fall back to "some other store": that would leak tenant data.
+    const [storeError, setStoreError] = useState(null);
 
     useEffect(() => {
         let mounted = true;
@@ -48,6 +51,7 @@ export function StoreProvider({ children }) {
             fetchStoreData(user.id);
         } else {
             setStore(null);
+            setStoreError(null);
         }
     }, [user]);
 
@@ -65,24 +69,26 @@ export function StoreProvider({ children }) {
                 console.error("StoreContext: Profile fetch error", pErr);
             }
 
-            // 2. Get Store - Fallback to a default if no profile exists yet
+            // 2. Get Store. No fallback: a user without a linked store gets no data.
             let activeStore = null;
+            let error = null;
             const storeId = profileData?.store_id;
 
             if (profileData?.role === 'super_admin' && !storeId) {
-                const { data: firstStore } = await supabase.from('stores').select('*').limit(1).single();
-                activeStore = { ...firstStore, isGlobalAdmin: true };
+                const { data: firstStore, error: sErr } = await supabase.from('stores').select('*').limit(1).maybeSingle();
+                if (sErr || !firstStore) error = 'Nenhuma loja disponível para o administrador.';
+                else activeStore = { ...firstStore, isGlobalAdmin: true };
             } else if (storeId) {
-                const { data: storeData } = await supabase.from('stores').select('*').eq('id', storeId).single();
-                activeStore = storeData;
+                const { data: storeData, error: sErr } = await supabase.from('stores').select('*').eq('id', storeId).maybeSingle();
+                if (sErr || !storeData) error = 'Não foi possível carregar a loja vinculada à sua conta.';
+                else activeStore = storeData;
             } else {
-                // If no store linked, try to fetch the first available store as fallback
-                const { data: fallbackStore } = await supabase.from('stores').select('*').limit(1).maybeSingle();
-                activeStore = fallbackStore;
+                error = 'Sua conta não está vinculada a nenhuma loja. Fale com o administrador.';
             }
 
             setProfile(profileData || { full_name: 'Usuário' });
             setStore(activeStore);
+            setStoreError(error);
         } catch (error) {
             console.error('StoreContext: fetchStoreData exception', error);
         } finally {
@@ -105,6 +111,8 @@ export function StoreProvider({ children }) {
             email,
             options: {
                 emailRedirectTo: window.location.origin,
+                // Never self-register via magic link: accounts are created by the admin.
+                shouldCreateUser: false,
             }
         });
         return { error };
@@ -116,7 +124,7 @@ export function StoreProvider({ children }) {
     };
 
     return (
-        <StoreContext.Provider value={{ user, profile, store, isLoading, login, logout, loginWithMagicLink }}>
+        <StoreContext.Provider value={{ user, profile, store, storeError, isLoading, login, logout, loginWithMagicLink }}>
             {children}
         </StoreContext.Provider>
     );

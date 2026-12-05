@@ -1,141 +1,70 @@
-# 📦 StokOS - The Modern ERP Architecture & Wiki
+# StokOS
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Status-Pronto_para_Produção-emerald?style=for-the-badge" alt="Status">
-  <img src="https://img.shields.io/badge/Versão-4.2.0-blue?style=for-the-badge" alt="Versão">
-  <img src="https://img.shields.io/badge/Stack-React_|_Tailwind_|_Supabase-purple?style=for-the-badge" alt="Stack">
-  <img src="https://img.shields.io/badge/UX-Mobile_First-orange?style=for-the-badge" alt="UX">
-</p>
+PDV e gestão de estoque para oficinas e autopeças, multi-loja (um banco, várias lojas isoladas por `store_id`).
 
-O **StokOS** é uma plataforma distribuída de PDV e Gestão de Estoque, desenhada para alta performance em dispositivos mobile e total integridade de dados financeiros via Supabase.
+- **Frontend:** React 19, Vite, Tailwind 4, Framer Motion
+- **Backend:** Supabase (Auth, Postgres com RLS, Realtime), acessado direto do frontend
+- **Deploy:** Vercel (SPA)
 
----
+Visão de produto e diagramas: [`src/docs/overview.md`](src/docs/overview.md) e demais arquivos em [`src/docs/`](src/docs/).
 
-## 🚀 Novidades da Versão 4.2.0 (Tactile & Realtime)
+## Rodando localmente
 
-A versão 4.2.0 eleva a experiência do usuário com feedback instantâneo e interações mais orgânicas.
+Requisitos: Node 22+ e npm 11+ (o npm 10 tem um bug no `audit fix` com este lockfile).
 
-### 📡 Monitoramento em Tempo Real (Postgres Changes)
-O sistema agora utiliza a camada de **Sessão (Layer 5)** de forma plena através do Supabase Realtime:
-- **Alertas Instantâneos:** O contador de reposição de estoque no cabeçalho é atualizado em milissegundos via WebSockets (`postgres_changes`) sempre que uma venda ou entrada de estoque ocorre.
-- **Sincronização Distribuída:** Múltiplos usuários veem o estado real do estoque sem necessidade de "refresh".
-
-### ⚡ Nexus UI: Experiência Tátil (Framer Motion)
-Introduzimos uma nova camada de **Micro-interações**:
-- **Feedback de Compressão:** Todos os botões principais agora possuem feedback físico ao clique (`scale down`).
-- **Navegação Fluida:** Transições de abas e modais utilizando animações de mola (`spring`).
-- **Estabilidade Visual:** Removidos efeitos de deslocamento ("pulo") para foco total na informação.
-
-### 📊 Exportação Inteligente (Advanced CSV)
-O módulo de relatórios suporta auditorias mais profundas:
-- **Filtro por Contexto:** Exportação exclusiva para o veículo selecionado no catálogo.
-- **Metadados de Peça:** Inclusão de **Ano** e **Modelos Compatíveis** no CSV.
-
----
-
-## 🏗️ Visão Arquitetural
-
-### 🏛️ Contexto no Modelo OSI
-- **Camada 7 (Aplicação):** Interface de usuário (React) e chamadas REST/GraphQL via Supabase client.
-- **Camada 6 (Apresentação):** Formatação de dados no frontend (BRL, JSONB) e serialização via Axios/Fetch.
-- **Camada 5 (Sessão):** Gerenciada pelo Supabase Auth (JWT) e WebSockets para tempo real (Realtime).
-- **Camada 4 (Transporte):** Comunicação via HTTPS (TLS/SSL) garantindo segurança fim-a-fim.
-
-### 🌐 Fluxo de Dados (Mermaid)
-```mermaid
-graph TD
-    User((Usuário Mobile)) -->|Interaction| React[Frontend React + Tailwind + Motion]
-    React -->|API Request| Supabase[Supabase API Gateway]
-    Supabase -->|Auth| Auth[Supabase Auth - JWT]
-    Supabase -->|Query| DB[(PostgreSQL Database)]
-    DB -->|Realtime Update| React
-    React -->|Offline/Local| Storage[HTML5 LocalStorage]
+```bash
+cp .env.example .env.local   # preencha com URL e anon key do Supabase
+npm ci
+npm run dev                  # http://localhost:5173
 ```
 
----
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | Servidor de desenvolvimento |
+| `npm run build` | Build de produção em `dist/` |
+| `npm run preview` | Serve o build localmente |
+| `npm run lint` | ESLint |
+| `npx vitest run` | Testes |
 
-## 🚀 Workshop Flow 2.0 & Nexus UI
+## Variáveis de ambiente
 
-### 🛡️ Engenharia de Confiabilidade (Reliability)
+| Variável | Descrição |
+|---|---|
+| `VITE_SUPABASE_URL` | URL do projeto Supabase |
+| `VITE_SUPABASE_ANON_KEY` | Chave **anon** (pública) |
 
-#### 1. Validação Atômica de Estoque
-O sistema realiza uma verificação de "Delta" tripla antes de concluir qualquer venda:
-- **Local:** O frontend calcula o consumo pretendido.
-- **Fetch:** Verifica o estado real do DB no milissegundo zero da transação.
-- **Update:** Só processa a baixa se o estoque atual comportar o delta solicitado.
+Tudo que começa com `VITE_` vai para o bundle público. **Nunca** use a `service_role` key aqui: a segurança dos dados depende inteiramente do RLS no Postgres.
 
-#### 2. Ciclo de Vida de Atendimento (Comanda)
-```mermaid
-stateDiagram-v2
-    [*] --> Aberta: Atendimento Iniciado
-    Aberta --> Aberta: Salvo como Rascunho (Manter na Oficina)
-    Aberta --> Finalizada: Pagamento Concluído (Entra no Financeiro)
-    Aberta --> Cancelada: Serviço Rejeitado (Estorno de Estoque)
-    Finalizada --> [*]
-    Cancelada --> [*]
-```
+## Segurança (multi-tenant)
 
-#### 3. Estorno Inteligente de Estoque
-Ao cancelar uma comanda no status `Aberta`, o sistema identifica automaticamente quais peças haviam sido "reservadas" e as devolve ao estoque global.
+O frontend fala direto com o Supabase usando a anon key, então **o RLS é a única barreira entre as lojas**. Regras do projeto:
 
----
+1. Toda tabela em `public` tem RLS ligado e policies que filtram por `store_id` da loja do usuário (`profiles.store_id`).
+2. Contas são criadas pelo administrador. O login por magic link não cria usuários (`shouldCreateUser: false`), e o cadastro público deve ficar desligado no Supabase (Authentication > Sign In / Providers > *Allow new users to sign up* desligado).
+3. Usuário sem loja vinculada não vê dados: o app mostra um aviso e não cai para outra loja.
 
-## 🗄️ Modelagem do Banco de Dados (ERD)
-```mermaid
-erDiagram
-    STORES ||--o{ PARTS : "possui"
-    STORES ||--o{ COMANDAS : "gerencia"
-    STORES ||--o{ CASH_FLOW : "registra"
-    STORES ||--o{ AUDIT_LOGS : "rastreia"
-    CUSTOMERS ||--o{ COMANDAS : "faz"
-    CUSTOMERS ||--o{ NOTAS : "recebe"
-    COMANDAS ||--|{ COMANDA_ITEMS : "contém"
-    COMANDAS ||--o| NOTAS : "gera"
-    PARTS ||--o{ COMANDA_ITEMS : "é vendido em"
-```
+Para auditar o banco, rode [`supabase/audit/rls_audit.sql`](supabase/audit/rls_audit.sql) no SQL Editor (somente leitura).
 
----
+Checklist antes de liberar uma nova loja:
 
-## 🛒 Fluxos de Processo (Nexus Edition)
+- [ ] Auditoria de RLS sem alertas
+- [ ] Loja criada em `stores` e usuário com `profiles.store_id` preenchido
+- [ ] Teste com um usuário da loja nova: não aparece nenhum dado de outra loja
 
-### 🔄 Split Payment & Finalização
-```mermaid
-sequenceDiagram
-    participant U as Usuário
-    participant F as Frontend (Nexus UI)
-    participant S as Supabase (Backend)
-    participant D as Database (Postgres)
+## Banco de dados
 
-    U->>F: Define Pagamento (PIX + Crédito + etc)
-    F->>F: Valida soma de pagamentos vs Total
-    U->>F: Clica em "Concluir Serviço"
-    F->>S: Request Atômico (Status: Finalizada)
-    S->>D: Update Estoque + Create Cash_Flow
-    D-->>F: Confirmação de Integridade
-    F->>U: Exibe Recibo & Dashboard Atualizado
-```
+Migrações ficam em `supabase/migrations/` e são aplicadas pelo SQL Editor ou pela [Supabase CLI](https://supabase.com/docs/guides/cli) (`supabase db push`).
 
----
+> O schema completo e as policies das tabelas principais ainda não estão versionados aqui (só `services`). Isso é a próxima etapa.
 
-## 🛠️ Ferramentas & Camadas de Tecnologia
+## Deploy (Vercel)
 
-### 💎 Nexus UI Architecture
-- **Rodapé Fixo (Fixed Footer):** Barra de ações persistente no PDV para maior agilidade.
-- **Tailwind CSS v4:** Design system otimizado para performance mobile.
-- **Glassmorphism:** Uso de transparências e borrões (`backdrop-blur`).
-- **Mapeamento de Cores:** `emerald` para finalização, `amber` para rascunhos, `rose` para cancelamentos.
+1. Importe o repositório na Vercel (framework: Vite).
+2. Em *Settings > Environment Variables*, defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` para Production e Preview.
+3. No Supabase, em *Authentication > URL Configuration*, cadastre o domínio de produção em *Site URL* e *Redirect URLs* (necessário para o magic link).
 
-### 🧹 Qualidade & Auditoria
-- **Audit Logging:** Rastreabilidade total de ações críticas.
-- **Integridade Financeira:** O Dashboard ignora rascunhos, apresentando apenas lucro real.
+O `vercel.json` faz o rewrite da SPA e adiciona headers de segurança (HSTS, `X-Frame-Options`, `nosniff`, etc.).
 
----
+## Licença
 
-## 📖 Guia do Usuário (TL;DR)
-1. **Atendimento Continuado**: Inicie uma comanda e use "Manter na Oficina" para salvar o progresso.
-2. **Finalização Segura**: O sistema bloqueia a finalização se o pagamento não bater ou estoque zerar.
-3. **Monitoramento Realtime**: O ícone de alerta no topo mostra itens em falta atualizados em tempo real.
-
----
-
-© 2026 StokOS ERP - Engenharia de Alta Performance.
+MIT. Veja [LICENSE](LICENSE).
