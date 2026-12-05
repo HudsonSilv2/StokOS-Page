@@ -1,12 +1,58 @@
 # StokOS
 
-PDV e gestão de estoque para oficinas e autopeças, multi-loja (um banco, várias lojas isoladas por `store_id`).
+**Versão 4.3.0** · [Changelog](CHANGELOG.md)
 
-- **Frontend:** React 19, Vite, Tailwind 4, Framer Motion
-- **Backend:** Supabase (Auth, Postgres com RLS, Realtime), acessado direto do frontend
+StokOS é um sistema de **PDV e gestão de estoque para oficinas de motos e autopeças**, feito para rodar no celular, no balcão ou no PC. Ele cobre o ciclo inteiro do atendimento, desde a moto entrar na oficina até o recibo e o lançamento no caixa. Funciona como SaaS multi-loja: cada oficina enxerga apenas os próprios dados.
+
+## O que o sistema faz
+
+| Módulo | Para quê |
+|---|---|
+| **Painel (Home)** | Faturamento do dia, caixa inicial, comandas abertas na oficina e alerta de estoque crítico em tempo real |
+| **Comandas (PDV)** | Abre o atendimento, adiciona peças e serviços (mão de obra) e salva como rascunho ("Manter na Oficina") enquanto a moto está no box. Finaliza com pagamento dividido (PIX, cartão, dinheiro, fiado), desconto ou acréscimo, e gera recibo para imprimir ou compartilhar como imagem |
+| **Catálogo de peças** | Cadastro com categoria, marca, fornecedor, ano e modelos compatíveis, estoque mínimo e máximo, busca por moto e exportação em CSV |
+| **Clientes** | Cadastro e histórico de compras e serviços por cliente |
+| **Configurações** | Serviços e preços de mão de obra, histórico de vendas, fluxo de caixa (entradas e saídas), trilha de auditoria e preferências da loja |
+
+**Regras de negócio que o sistema garante:**
+- A peça é reservada no estoque quando entra numa comanda aberta e volta automaticamente se a comanda for cancelada ou se o item for removido.
+- Salvar ou finalizar uma comanda é **atômico**: comanda, itens, estoque, recibo e caixa são gravados juntos ou nada é gravado.
+- Duas vendas simultâneas da mesma peça nunca deixam o estoque negativo. A segunda venda é recusada com a mensagem "Estoque insuficiente".
+- Comanda finalizada ou cancelada não pode mais ser editada.
+- Venda "Fiado" aparece no recibo, mas não entra no caixa.
+
+## Arquitetura
+
+```mermaid
+graph LR
+    U[Usuário<br/>celular / PC] --> F[Frontend React<br/>Vercel]
+    F -->|supabase-js + JWT| A[Supabase Auth]
+    F -->|REST / RPC| DB[(Postgres<br/>RLS por loja)]
+    DB -->|Realtime| F
+    subgraph Supabase
+        A
+        DB
+    end
+```
+
+- **Frontend:** React 19, Vite, Tailwind 4, Framer Motion, React Router
+- **Backend:** Supabase (Auth, Postgres com RLS, Realtime e Storage), acessado direto do frontend. Não há servidor próprio.
+- **Regras críticas no banco:** a venda e o cancelamento rodam em funções Postgres (`salvar_comanda` e `cancelar_comanda`) dentro de uma transação.
 - **Deploy:** Vercel (SPA)
 
-Visão de produto e diagramas: [`src/docs/overview.md`](src/docs/overview.md) e demais arquivos em [`src/docs/`](src/docs/).
+```
+src/
+  pages/          telas (Home, Catálogo, Clientes, Configurações)
+  components/     modais e componentes (ComandaModal = PDV)
+  context/        estado global (loja/usuário, configurações, modais)
+  services/       acesso a regras de negócio no banco (comandaService)
+  docs/           documentação de produto e diagramas
+supabase/
+  migrations/     SQL versionado (aplicar em ordem)
+  audit/          script de auditoria de segurança (somente leitura)
+```
+
+Documentação de produto e fluxos: [`src/docs/`](src/docs/).
 
 ## Rodando localmente
 
@@ -53,9 +99,17 @@ Checklist antes de liberar uma nova loja:
 
 ## Banco de dados
 
-Migrações ficam em `supabase/migrations/` e são aplicadas pelo SQL Editor ou pela [Supabase CLI](https://supabase.com/docs/guides/cli) (`supabase db push`).
+Migrações ficam em `supabase/migrations/` e são aplicadas em ordem pelo SQL Editor ou pela [Supabase CLI](https://supabase.com/docs/guides/cli) (`supabase db push`).
 
-> O schema completo e as policies das tabelas principais ainda não estão versionados aqui (só `services`). Isso é a próxima etapa.
+| Migration | O que faz |
+|---|---|
+| `20260505_add_services.sql` | Tabela de serviços (mão de obra) |
+| `20261205_security_hardening.sql` | Remove upload anônimo no Storage e protege `get_user_store_id()` |
+| `20261206_atomic_comanda.sql` | Funções `salvar_comanda` e `cancelar_comanda` (venda atômica) |
+
+**Ordem de deploy:** aplique a migration no banco **antes** de publicar o frontend que depende dela. As migrations deste projeto só adicionam coisas, então o frontend antigo continua funcionando depois que elas são aplicadas.
+
+> O schema base das tabelas originais (`parts`, `comandas` etc.) ainda não está versionado aqui.
 
 ## Deploy (Vercel)
 

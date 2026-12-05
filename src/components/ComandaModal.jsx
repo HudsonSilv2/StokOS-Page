@@ -6,6 +6,7 @@ import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
 import { useStore } from '../context/StoreContext';
 import { useModal } from '../context/ModalContext';
 import { useSettings } from '../context/SettingsContext';
+import { salvarComanda, cancelarComanda, buildPayments, buildReceiptItems, isInsufficientStock } from '../services/comandaService';
 
 const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) => {
     const { store, user, setRefreshTrigger } = useStore();
@@ -214,30 +215,9 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
             async () => {
                 setIsFinalizing(true);
                 try {
-                    // 1. Return saved stock
-                    for (const item of cart) {
-                        if (item.type === 'part' && item.savedQuantity > 0) {
-                            const { data: currentPart } = await supabase
-                                .from('parts')
-                                .select('quantidade_estoque')
-                                .eq('id', item.part.id)
-                                .single();
-
-                            const newStock = (currentPart?.quantidade_estoque || 0) + item.savedQuantity;
-                            await supabase.from('parts')
-                                .update({ quantidade_estoque: newStock })
-                                .eq('id', item.part.id);
-                        }
-                    }
-
-                    // 2. Update status and clear financial total for cancellation
-                    await supabase.from('comandas')
-                        .update({
-                            status: 'cancelada',
-                            total_value: 0,
-                            notes: `[CANCELADA] ${notes || ''}`.trim()
-                        })
-                        .eq('id', initialComandaId);
+                    // Atomic: returns reserved parts to stock and cancels in one DB transaction
+                    const { error } = await cancelarComanda(initialComandaId);
+                    if (error) throw new Error(error.message);
 
                     showAlert('Atendimento cancelado e estoque devolvido.', 'success');
                     if (onSuccess) onSuccess();
@@ -283,30 +263,7 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
             const totalValue = Math.max(0, currentTotal - numericDiscount + numericIncrement);
             const pgtosStr = paymentMethods.join(', ');
 
-            // 0. Atomic Stock Check (Only for parts)
-            const partsInCart = cart.filter(i => i.type === 'part');
-            if (partsInCart.length > 0) {
-                const { data: latestParts, error: stockCheckErr } = await supabase
-                    .from('parts')
-                    .select('id, nome, quantidade_estoque')
-                    .in('id', partsInCart.map(i => i.part.id));
-
-                if (stockCheckErr) throw new Error('Falha ao verificar estoque: ' + stockCheckErr.message);
-
-                for (const item of partsInCart) {
-                    const delta = item.quantidade - (item.savedQuantity || 0);
-                    if (delta > 0) {
-                        const dbPart = latestParts.find(p => p.id === item.part.id);
-                        if (!dbPart || dbPart.quantidade_estoque < delta) {
-                            showAlert(`Estoque insuficiente para "${dbPart?.nome || 'item'}". Alguém pode ter vendido enquanto você editava.`, 'error');
-                            setIsFinalizing(false);
-                            return;
-                        }
-                    }
-                }
-            }
-
-            // 0.1 Ensure customer exists
+            // 0. Ensure customer exists
             if (!selectedCustomer && !customerSearch.trim()) {
                 showAlert('O nome do cliente é obrigatório para identificação.', 'warning');
                 setIsFinalizing(false);
@@ -314,145 +271,55 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
             }
             const customerId = await createCustomerIfNew();
 
-            // 1. Upsert Comanda
-            const comandaPayload = {
-                status: finalStatus,
-                total_value: totalValue,
-                finished_at: finalStatus === 'finalizada' ? new Date().toISOString() : (initialComandaId ? undefined : null),
-                metodo_pagamento: finalStatus === 'finalizada' ? pgtosStr : 'PENDENTE',
-                store_id: store.id,
-                customer_id: customerId,
-                notes: notes
-            };
-
-            if (initialComandaId) comandaPayload.id = initialComandaId;
-
-            const { data: comandaData, error: comandaErr } = await supabase
-                .from('comandas')
-                .upsert([comandaPayload])
-                .select()
-                .single();
-
-            if (comandaErr) throw new Error(comandaErr.message);
-
-            // 2. Replace Items (Delete old, insert new)
-            if (initialComandaId) {
-                await supabase.from('comanda_items').delete().eq('comanda_id', initialComandaId);
-            }
-
-            const itemsToInsert = cart.map(item => ({
-                comanda_id: comandaData.id,
-                part_id: item.type === 'part' ? item.part.id : null,
-                service_id: item.type === 'service' ? item.service.id : null,
-                quantidade: item.quantidade,
-                preco_aplicado: item.preco_aplicado,
-                store_id: store.id
-            }));
-
-            const { error: itemsErr } = await supabase.from('comanda_items').insert(itemsToInsert);
-            if (itemsErr) throw new Error(itemsErr.message);
-
-            // 3. Update Stock based on DELTA (Only for parts)
-            for (const item of cart) {
-                if (item.type !== 'part') continue;
-                const delta = item.quantidade - (item.savedQuantity || 0);
-                if (delta !== 0) {
-                    const { data: currentPart } = await supabase
-                        .from('parts')
-                        .select('quantidade_estoque')
-                        .eq('id', item.part.id)
-                        .single();
-
-                    const newStock = (currentPart?.quantidade_estoque || 0) - delta;
-                    await supabase.from('parts')
-                        .update({ quantidade_estoque: newStock })
-                        .eq('id', item.part.id)
-                        .eq('store_id', store.id);
-                }
-            }
-
             const finalCustomerName = selectedCustomer ? selectedCustomer.name : (customerSearch.trim() || 'Consumidor');
 
-            // 4. Financial Records - ONLY IF FINALIZED
+            const payments = buildPayments(finalStatus, paymentMethods, paymentAmounts, totalValue);
+            const receiptItems = buildReceiptItems(cart);
+            const receiptDate = new Date().toISOString();
+
+            // 1. Single atomic call: comanda + items + stock delta + nota + cash flow.
+            const { data: result, error: rpcErr } = await salvarComanda({
+                comandaId: initialComandaId,
+                status: finalStatus,
+                customerId,
+                notes,
+                cart,
+                discount: numericDiscount,
+                increment: numericIncrement,
+                payments,
+                receipt: { items: receiptItems, data: receiptDate, storeName: store.name, customerName: finalCustomerName },
+                customerName: finalCustomerName
+            });
+
+            if (rpcErr) {
+                if (isInsufficientStock(rpcErr)) {
+                    showAlert(`${rpcErr.message}. Alguém pode ter vendido enquanto você editava.`, 'error');
+                    return;
+                }
+                throw new Error(rpcErr.message);
+            }
+
+            const comandaId = result.comanda_id;
+
             if (finalStatus === 'finalizada') {
-                // 4.1 Save to Notas for receipt snapshot
-                const snapshot = {
-                    items: cart.map(i => ({
-                        nome: i.type === 'part' ? i.part.nome : i.service.name,
-                        qtd: i.quantidade,
-                        preco: i.preco_aplicado,
-                        total: i.quantidade * i.preco_aplicado
-                    })),
-                    subtotal: currentTotal,
+                setSuccessData({
+                    comandaId,
+                    notaId: result.nota_id,
+                    subtotal: Number(result.subtotal),
                     desconto: numericDiscount,
                     acrescimo: numericIncrement,
-                    total: totalValue,
+                    total: Number(result.total),
+                    items: receiptItems,
                     pagamento: pgtosStr,
-                    data: new Date().toISOString(),
+                    data: receiptDate,
                     storeName: store.name,
                     customerName: finalCustomerName
-                };
-                const { error: notaErr } = await supabase.from('notas').insert([{
-                    comanda_id: comandaData.id,
-                    conteudo_recibo: snapshot,
-                    store_id: store.id,
-                    customer_id: customerId
-                }]);
-                if (notaErr) throw new Error(notaErr.message);
-
-                // 4.2 Save to Cash Flow for each payment method
-                if (paymentMethods.length === 1) {
-                    const method = paymentMethods[0].toUpperCase();
-                    if (!['FIADO', 'PENDENTE'].includes(method)) {
-                        await supabase.from('cash_flow').insert([{
-                            store_id: store.id,
-                            type: 'entrada',
-                            amount: totalValue,
-                            description: `[${method}] Venda #${comandaData.id.split('-')[0].toUpperCase()} (${finalCustomerName})`
-                        }]);
-                    }
-                } else {
-                    for (const method of paymentMethods) {
-                        const methodUpper = method.toUpperCase();
-                        if (['FIADO', 'PENDENTE'].includes(methodUpper)) continue;
-                        const amt = parseFloat(paymentAmounts[method]) || 0;
-                        if (amt > 0) {
-                            await supabase.from('cash_flow').insert([{
-                                store_id: store.id,
-                                type: 'entrada',
-                                amount: amt,
-                                description: `[${methodUpper}] Venda #${comandaData.id.split('-')[0].toUpperCase()} (${finalCustomerName})`
-                            }]);
-                        }
-                    }
-                }
-
-                // 4.3 Success Modal Data
-                // Re-fetch notaData to get the ID for successData
-                const { data: fetchedNotaData } = await supabase
-                    .from('notas')
-                    .select('id')
-                    .eq('comanda_id', comandaData.id)
-                    .single();
-
-                setSuccessData({
-                    comandaId: comandaData.id,
-                    notaId: fetchedNotaData?.id,
-                    subtotal: currentTotal,
-                    desconto: numericDiscount,
-                    acrescimo: numericIncrement,
-                    total: totalValue,
-                    items: snapshot.items,
-                    pagamento: pgtosStr,
-                    data: snapshot.data,
-                    storeName: store.name,
-                    customerName: snapshot.customerName
                 });
 
                 // Audit Log for Sale
                 auditLogger(AUDIT_ACTIONS.SALE_COMPLETED, {
-                    comandaId: comandaData.id,
-                    total: totalValue,
+                    comandaId,
+                    total: Number(result.total),
                     items: cart.length
                 }, user?.id, store.id);
 
@@ -465,8 +332,6 @@ const ComandaModal = ({ isOpen, onClose, onSuccess, initialComandaId = null }) =
 
             if (setRefreshTrigger) setRefreshTrigger(prev => prev + 1);
             if (onSuccess) onSuccess();
-
-            auditLogger(AUDIT_ACTIONS.DELETE_PART, { note: `Comanda ${comandaData.id} Processada status: ${finalStatus}` });
         } catch (err) {
             showAlert('Erro ao processar: ' + err.message, 'error');
         } finally {
