@@ -16,7 +16,7 @@ import { useModal } from '../context/ModalContext';
 
 const Home = () => {
     const { showAlert } = useModal();
-    const { user, profile, store, isLoading, login, logout, loginWithMagicLink } = useStore();
+    const { user, profile, store, storeError, isLoading, login, logout, loginWithMagicLink } = useStore();
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [loginError, setLoginError] = useState(false);
@@ -377,6 +377,18 @@ const Home = () => {
                 <div className="mt-16 flex flex-col items-center opacity-70 hover:opacity-100 transition-opacity">
                     <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">Tecnologia desenvolvida por</span>
                     <img src="/agile_logo.png" alt="Agile Software Logo" className="h-6 object-contain grayscale hover:grayscale-0 transition-all" />
+                </div>
+            </div>
+        );
+    }
+
+    if (user && !store && storeError) {
+        return (
+            <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+                <div className="max-w-sm w-full bg-white border border-gray-200 rounded-2xl p-6 text-center flex flex-col gap-4 shadow-sm">
+                    <p className="text-sm font-semibold text-gray-800">{storeError}</p>
+                    <p className="text-xs text-gray-500">{user?.email}</p>
+                    <button onClick={logout} className="py-2.5 rounded-xl bg-gray-900 text-white text-xs font-bold">Sair</button>
                 </div>
             </div>
         );

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Save, Box, Search, ChevronDown, Package, Infinity, DollarSign, Layers, Plus, Check } from 'lucide-react';
+import { X, Save, Box, Search, ChevronDown, Package, Infinity as InfinityIcon, DollarSign, Layers, Plus, Check } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 
 /* ─── Apple-style Searchable Select com auto-criação ─── */
@@ -8,17 +8,18 @@ const SearchableSelect = ({ options, value, onChange, placeholder, allowCreate =
     const [inputText, setInputText] = useState('');
     const wrapperRef = useRef(null);
 
-    // Sync external value → inputText when the modal opens / value changes
-    useEffect(() => {
-        if (value) {
-            const found = options.find(o => o.value === value);
-            setInputText(found ? found.label : value);
-        } else if (pendingLabel) {
-            setInputText(pendingLabel);
-        } else {
-            setInputText('');
-        }
-    }, [value, pendingLabel, options]);
+    // Sync external value → inputText when the modal opens / value changes.
+    // Adjusting state during render (instead of in an effect) avoids a cascading re-render.
+    // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
+    // Compared by resolved label (not by `options` identity, which is a new array on every parent render).
+    const externalLabel = value
+        ? (options.find(o => o.value === value)?.label ?? value)
+        : (pendingLabel || '');
+    const [syncedLabel, setSyncedLabel] = useState(null);
+    if (syncedLabel !== externalLabel) {
+        setSyncedLabel(externalLabel);
+        setInputText(externalLabel);
+    }
 
     useEffect(() => {
         const handler = (e) => {
@@ -530,7 +531,7 @@ const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
 
                                 {infiniteStockMode && (
                                     <div className="flex items-center gap-2.5 px-3 py-2.5 bg-blue-50/60 rounded-xl">
-                                        <Infinity className="w-4 h-4 text-blue-500" />
+                                        <InfinityIcon className="w-4 h-4 text-blue-500" />
                                         <span className="text-xs text-blue-700 font-medium">Modo estoque infinito ativo — alertas de mín/máx desativados</span>
                                     </div>
                                 )}

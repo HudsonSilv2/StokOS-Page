@@ -10,7 +10,7 @@ export const auditLogger = async (action, metadata = {}, userId = null, storeId 
     };
 
     // Console fallback for dev
-    console.log(`[AUDIT LOG] ${action}:`, logEntry);
+    if (import.meta.env.DEV) console.log(`[AUDIT LOG] ${action}:`, logEntry);
 
     // Persist to DB if we have a store_id
     if (storeId) {
