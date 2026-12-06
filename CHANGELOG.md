@@ -12,6 +12,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - Testes do fluxo do PDV (salvar, concluir, estoque insuficiente) e do recibo.
 
 ### Alterado
+- Tela de login redesenhada: painel da marca com a proposta do StokOS no desktop e formulário em tela cheia no celular. O cabeçalho é escondido na tela de login. Login extraído para `LoginScreen`, com testes.
 - `ComandaModal` dividido em componentes em `src/components/comanda/` (de 1.175 para cerca de 460 linhas), sem mudança visual. Recibo digital e prévia agora usam o mesmo componente (`ReceiptView`).
 
 ### Corrigido

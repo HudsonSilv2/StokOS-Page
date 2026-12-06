@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Database, LogIn, HardDrive, PackageX, TrendingUp, Settings, ShoppingCart, Pencil, Check, X, AlertTriangle, Users, ShoppingBag, ChevronRight, Activity, ArrowDownRight } from 'lucide-react';
+import { Database, HardDrive, TrendingUp, Settings, ShoppingCart, Pencil, Check, X, Users, ChevronRight, ArrowDownRight } from 'lucide-react';
 import ModelSelectorModal from '../components/ModelSelectorModal';
 import CriticalStockModal from '../components/CriticalStockModal';
 import ComandaModal from '../components/ComandaModal';
+import LoginScreen from '../components/LoginScreen';
 import CashFlowModal from '../components/CashFlowModal';
 import { supabase } from '../supabaseClient';
 import { auditLogger, AUDIT_ACTIONS } from '../auditLogger';
@@ -17,10 +18,6 @@ import { useModal } from '../context/ModalContext';
 const Home = () => {
     const { showAlert } = useModal();
     const { user, profile, store, storeError, isLoading, login, logout, loginWithMagicLink } = useStore();
-    const [username, setUsername] = useState('');
-    const [password, setPassword] = useState('');
-    const [loginError, setLoginError] = useState(false);
-    const [isLoggingIn, setIsLoggingIn] = useState(false);
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isComandaOpen, setIsComandaOpen] = useState(false);
@@ -181,37 +178,6 @@ const Home = () => {
         }
     };
 
-    const [loginMethod, setLoginMethod] = useState('password'); // 'password' or 'magic_link'
-    const [magicLinkSent, setMagicLinkSent] = useState(false);
-
-    const handleLogin = async (e) => {
-        e.preventDefault();
-        setIsLoggingIn(true);
-        setLoginError(false);
-
-        const { error } = await login(username, password);
-
-        if (error) {
-            setLoginError(true);
-        }
-        setIsLoggingIn(false);
-    };
-
-    const handleMagicLink = async (e) => {
-        e.preventDefault();
-        setIsLoggingIn(true);
-        setLoginError(false);
-
-        const { error } = await loginWithMagicLink(username);
-
-        if (error) {
-            setLoginError(true);
-        } else {
-            setMagicLinkSent(true);
-        }
-        setIsLoggingIn(false);
-    };
-
     const handleLogout = async () => {
         await logout();
     };
@@ -237,149 +203,7 @@ const Home = () => {
     }
 
     if (!user) {
-        return (
-            <div className="flex-1 flex flex-col items-center justify-center bg-slate-50 min-h-screen p-4 overflow-hidden relative">
-                {/* Decorative background elements for premium feel */}
-                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-600 via-indigo-500 to-blue-600"></div>
-                
-                <motion.div 
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, ease: "easeOut" }}
-                    className="w-full max-w-sm bg-white border border-gray-200 rounded-3xl shadow-2xl shadow-gray-200/60 p-8 flex flex-col items-center relative z-10"
-                >
-                    <motion.img 
-                        whileHover={{ scale: 1.05 }}
-                        src={store?.logo_url || "/stokos_icon.png"} 
-                        alt="Store Logo" 
-                        className="w-auto h-20 object-contain mb-8 rounded-2xl drop-shadow-sm" 
-                    />
-
-                    <div className="w-full flex flex-col gap-1 text-center mb-8">
-                        <h1 className="text-2xl font-black text-gray-900 tracking-tight">
-                            {store?.name || 'Acesso StokOS'}
-                        </h1>
-                        <p className="text-gray-500 text-sm font-medium">Escolha como deseja acessar o sistema.</p>
-                    </div>
-
-                    {/* Login Method Toggle */}
-                    <div className="w-full flex p-1.5 bg-slate-100 rounded-2xl mb-8">
-                        <motion.button
-                            whileTap={{ scale: 0.97 }}
-                            onClick={() => { setLoginMethod('magic_link'); setMagicLinkSent(false); }}
-                            className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all ${loginMethod === 'magic_link' ? 'bg-white shadow-md text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
-                        >
-                            Link por E-mail
-                        </motion.button>
-                        <motion.button
-                            whileTap={{ scale: 0.97 }}
-                            onClick={() => setLoginMethod('password')}
-                            className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all ${loginMethod === 'password' ? 'bg-white shadow-md text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
-                        >
-                            Login Manual
-                        </motion.button>
-                    </div>
-
-                    <AnimatePresence mode="wait">
-                        {magicLinkSent ? (
-                            <motion.div 
-                                key="magic-sent"
-                                initial={{ opacity: 0, scale: 0.95 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0, scale: 0.95 }}
-                                className="text-center w-full"
-                            >
-                                <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mb-6 mx-auto">
-                                    <Check className="w-10 h-10 text-blue-500" />
-                                </div>
-                                <h3 className="text-xl font-bold text-gray-900 mb-3">E-mail Enviado!</h3>
-                                <p className="text-sm text-gray-500 mb-8 leading-relaxed">
-                                    Enviamos um link de acesso para <br/>
-                                    <strong className="text-gray-800">{username}</strong>.
-                                </p>
-                                <button 
-                                    onClick={() => setMagicLinkSent(false)} 
-                                    className="text-sm font-bold text-blue-600 hover:text-blue-700 transition-colors"
-                                >
-                                    Tentar outro e-mail
-                                </button>
-                            </motion.div>
-                        ) : (
-                            <motion.form 
-                                key={loginMethod}
-                                initial={{ opacity: 0, x: 10 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                exit={{ opacity: 0, x: -10 }}
-                                transition={{ duration: 0.2 }}
-                                onSubmit={loginMethod === 'password' ? handleLogin : handleMagicLink} 
-                                className="w-full space-y-5"
-                            >
-                                <div>
-                                    <label className="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-2 ml-1">E-mail de Acesso</label>
-                                    <input
-                                        type="email"
-                                        required
-                                        className="w-full px-4 py-3.5 bg-slate-50 border border-gray-200 rounded-2xl focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium text-gray-900 outline-none placeholder:text-gray-300"
-                                        value={username}
-                                        onChange={e => setUsername(e.target.value)}
-                                        placeholder="seu@email.com"
-                                    />
-                                </div>
-
-                                {loginMethod === 'password' && (
-                                    <motion.div
-                                        initial={{ opacity: 0, height: 0 }}
-                                        animate={{ opacity: 1, height: 'auto' }}
-                                        exit={{ opacity: 0, height: 0 }}
-                                    >
-                                        <label className="block text-[11px] font-black text-gray-400 uppercase tracking-widest mb-2 ml-1">Senha</label>
-                                        <input
-                                            type="password"
-                                            required
-                                            className="w-full px-4 py-3.5 bg-slate-50 border border-gray-200 rounded-2xl focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all font-medium text-gray-900 outline-none placeholder:text-gray-300"
-                                            value={password}
-                                            onChange={e => setPassword(e.target.value)}
-                                            placeholder="••••••••"
-                                        />
-                                    </motion.div>
-                                )}
-
-                                {loginError && (
-                                    <motion.div 
-                                        initial={{ x: -4, opacity: 0 }}
-                                        animate={{ x: [0, -4, 4, -4, 4, 0], opacity: 1 }}
-                                        className="text-red-500 bg-red-50/50 p-4 rounded-2xl border border-red-100 text-xs font-bold text-center flex items-center justify-center gap-2"
-                                    >
-                                        <AlertTriangle className="w-4 h-4" />
-                                        {loginMethod === 'password' ? 'Credenciais inválidas.' : 'Erro ao enviar link. Verifique o e-mail.'}
-                                    </motion.div>
-                                )}
-
-                                <motion.button
-                                    whileHover={{ scale: 1.01 }}
-                                    whileTap={{ scale: 0.98 }}
-                                    type="submit"
-                                    disabled={isLoggingIn}
-                                    className={`w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-4 rounded-2xl flex items-center justify-center gap-2 transition-all mt-4 shadow-lg shadow-blue-600/25 ${isLoggingIn ? 'opacity-70 cursor-not-allowed' : ''}`}
-                                >
-                                    {isLoggingIn ? (
-                                        <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                                    ) : (
-                                        <LogIn className="w-5 h-5" />
-                                    )}
-                                    {isLoggingIn ? 'Autenticando...' : (loginMethod === 'password' ? 'Entrar no Sistema' : 'Enviar Link de Acesso')}
-                                </motion.button>
-                            </motion.form>
-                        )}
-                    </AnimatePresence>
-                </motion.div>
-
-                <div className="mt-16 flex flex-col items-center opacity-70 hover:opacity-100 transition-opacity">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">Tecnologia desenvolvida por</span>
-                    <img src="/agile_logo.png" alt="Agile Software Logo" className="h-6 object-contain grayscale hover:grayscale-0 transition-all" />
-                </div>
-            </div>
-        );
+        return <LoginScreen login={login} loginWithMagicLink={loginWithMagicLink} />;
     }
 
     if (user && !store && storeError) {
