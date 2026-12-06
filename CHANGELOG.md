@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [4.4.1] - 2026-12-06
+
+### Corrigido
+- A Lista de Reposição (`/shopping-list`) não abria: a rota estava comentada em `App.jsx`, então os botões "Ver Lista de Reposição" (Configurações) e o alerta de estoque baixo levavam a uma tela vazia. Rota reativada.
+- Endereços inexistentes agora voltam para a Home em vez de mostrar uma tela em branco.
+
 ## [4.4.0] - 2026-12-06
 
 ### Adicionado
