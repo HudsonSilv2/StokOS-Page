@@ -63,7 +63,7 @@ const ReceiptPreviewModal = ({ previewNota, onClose }) => {
             acrescimo: parseFloat(content.acrescimo || 0),
             total: parseFloat(content.total || 0),
             customerName: content.cliente?.nome || 'CONSUMIDOR',
-            phone: '84 991509170'
+            phone: store?.phone
         });
 
         const printWindow = window.open('', '_blank');
@@ -152,7 +152,7 @@ const ReceiptPreviewModal = ({ previewNota, onClose }) => {
                         <div style={{ textAlign: 'center', marginTop: '25px', fontSize: '11px', color: '#000', fontWeight: '900', textTransform: 'uppercase' }}>
                             <p style={{ margin: '0', fontWeight: 'bold' }}>Agradecemos a preferência!</p>
                             <p style={{ margin: '8px 0', fontWeight: '900', fontSize: '12px' }}>CONFERIR PRODUTO NA HORA DA COMPRA</p>
-                            <span style={{ display: 'inline-block', padding: '2px 10px', border: '1px solid #000', fontWeight: '999', fontSize: '13px' }}>CONTATO: 84 991509170</span>
+                            {store?.phone && <span style={{ display: 'inline-block', padding: '2px 10px', border: '1px solid #000', fontWeight: '999', fontSize: '13px' }}>CONTATO: {store.phone}</span>}
                             <p style={{ marginTop: '15px', fontSize: '9px', fontWeight: 'bold', opacity: '0.6' }}>Gerado via StokOS</p>
                         </div>
                     </div>
