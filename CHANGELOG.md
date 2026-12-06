@@ -2,6 +2,17 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [4.4.0] - 2026-12-06
+
+### Adicionado
+- CI no GitHub Actions: lint, testes, build e `npm audit` em todo PR e em todo push na `main`. Script `npm test`.
+- `supabase/schema/base_schema.sql`: snapshot versionado das tabelas originais, com RLS e policies, para recriar o banco do zero.
+- Índices por `store_id` nas tabelas consultadas pelo app.
+
+### Corrigido
+- Marcas: o nome era único no banco inteiro. Uma loja nova não conseguia cadastrar uma marca que outra loja já tinha. Agora o nome é único por loja.
+- Alerta de estoque crítico em tempo real: a tabela `parts` não estava na publicação do Realtime, então o alerta só atualizava ao recarregar a página.
+
 ## [4.3.0] - 2026-12-05
 
 Foco: segurança para operar com várias lojas e integridade de estoque e caixa.

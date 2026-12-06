@@ -1,6 +1,6 @@
 # StokOS
 
-**Versão 4.3.0** · [Changelog](CHANGELOG.md)
+**Versão 4.4.0** · [Changelog](CHANGELOG.md)
 
 StokOS é um sistema de **PDV e gestão de estoque para oficinas de motos e autopeças**, feito para rodar no celular, no balcão ou no PC. Ele cobre o ciclo inteiro do atendimento, desde a moto entrar na oficina até o recibo e o lançamento no caixa. Funciona como SaaS multi-loja: cada oficina enxerga apenas os próprios dados.
 
@@ -70,7 +70,7 @@ npm run dev                  # http://localhost:5173
 | `npm run build` | Build de produção em `dist/` |
 | `npm run preview` | Serve o build localmente |
 | `npm run lint` | ESLint |
-| `npx vitest run` | Testes |
+| `npm test` | Testes (Vitest) |
 
 ## Variáveis de ambiente
 
@@ -106,10 +106,11 @@ Migrações ficam em `supabase/migrations/` e são aplicadas em ordem pelo SQL E
 | `20260505_add_services.sql` | Tabela de serviços (mão de obra) |
 | `20261205_security_hardening.sql` | Remove upload anônimo no Storage e protege `get_user_store_id()` |
 | `20261206_atomic_comanda.sql` | Funções `salvar_comanda` e `cancelar_comanda` (venda atômica) |
+| `20261207_multitenant_fixes.sql` | Marca única por loja, Realtime em `parts` e índices por `store_id` |
 
 **Ordem de deploy:** aplique a migration no banco **antes** de publicar o frontend que depende dela. As migrations deste projeto só adicionam coisas, então o frontend antigo continua funcionando depois que elas são aplicadas.
 
-> O schema base das tabelas originais (`parts`, `comandas` etc.) ainda não está versionado aqui.
+**Banco novo do zero** (staging, ambiente local ou projeto Supabase separado): rode [`supabase/schema/base_schema.sql`](supabase/schema/base_schema.sql) e depois todas as migrations, em ordem. O `base_schema.sql` é o snapshot das tabelas originais. **Não rode ele em produção**, porque lá essas tabelas já existem.
 
 ## Deploy (Vercel)
 
