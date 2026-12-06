@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Header from './components/Header';
 import Home from './pages/Home';
 import { SettingsProvider } from './context/SettingsContext';
@@ -14,7 +14,7 @@ import { AnimatePresence } from 'framer-motion';
 const PartsCatalog = React.lazy(() => import('./pages/PartsCatalog'));
 const Settings = React.lazy(() => import('./pages/Settings'));
 const Customers = React.lazy(() => import('./pages/Customers'));
-// const ShoppingList = React.lazy(() => import('./pages/ShoppingList'));
+const ShoppingList = React.lazy(() => import('./pages/ShoppingList'));
 
 const PageLoader = () => (
   <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -43,7 +43,8 @@ function App() {
                       <Route path="/catalog" element={<PageTransition><PartsCatalog /></PageTransition>} />
                       <Route path="/settings" element={<PageTransition><Settings /></PageTransition>} />
                       <Route path="/customers" element={<PageTransition><Customers /></PageTransition>} />
-                      {/* <Route path="/shopping-list" element={<PageTransition><ShoppingList /></PageTransition>} /> */}
+                      <Route path="/shopping-list" element={<PageTransition><ShoppingList /></PageTransition>} />
+                      <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                   </AnimatePresence>
                 </Suspense>
