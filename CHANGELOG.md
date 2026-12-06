@@ -1,0 +1,33 @@
+# Changelog
+
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
+
+## [4.3.0] - 2026-12-05
+
+Foco: segurança para operar com várias lojas e integridade de estoque e caixa.
+
+### Adicionado
+- Funções Postgres `salvar_comanda` e `cancelar_comanda`. Salvar, finalizar e cancelar uma comanda agora acontece em **uma única transação**: comanda, itens, estoque, recibo e caixa são gravados juntos ou nada é gravado.
+- `src/services/comandaService.js` com testes.
+- Script de auditoria de RLS (`supabase/audit/rls_audit.sql`).
+- `.env.example` e validação das variáveis do Supabase na inicialização.
+- Headers de segurança na Vercel (HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`).
+
+### Alterado
+- A baixa de estoque é condicional no banco (`quantidade_estoque >= x`) e trava a linha da peça. Duas vendas simultâneas não deixam mais o estoque errado.
+- O delta de estoque ao editar uma comanda aberta é calculado no banco, e não mais no navegador.
+- Comanda finalizada ou cancelada não pode ser alterada nem cancelada de novo.
+- O magic link não cria contas novas. Contas são criadas pelo administrador.
+- README reescrito com descrição do produto, setup, segurança e deploy. O README antigo foi movido para `src/docs/overview.md`.
+
+### Corrigido
+- Um usuário sem loja vinculada caía na "primeira loja do banco". Agora ele vê um aviso e nenhum dado.
+- Storage: qualquer pessoa sem login podia enviar arquivos para o bucket `stokos-images`.
+- `get_user_store_id()` sem `search_path` fixo (alerta do Supabase Security Advisor).
+- 15 vulnerabilidades em dependências (1 crítica) e 4 erros de lint.
+
+### Removido
+- `seed.js` (importava um arquivo inexistente e apagava todas as peças) e `check_schema.js`.
+
+## [4.2.0]
+- Alertas de estoque em tempo real, micro-interações (Framer Motion) e exportação CSV por veículo. Detalhes em [`src/docs/overview.md`](src/docs/overview.md).
