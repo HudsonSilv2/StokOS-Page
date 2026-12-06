@@ -6,7 +6,9 @@ import { motion } from 'framer-motion';
 import SystemAlerts from './SystemAlerts';
 
 const Header = () => {
-    const { profile } = useStore();
+    const { profile, user } = useStore();
+    // Na tela de login (sem usuário) o cabeçalho some: a tela usa a página inteira.
+    if (!user) return null;
     return (
         <>
             <header className="sticky top-0 z-50 bg-white/85 backdrop-blur-xl shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border-b border-gray-200/60">
