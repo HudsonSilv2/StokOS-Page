@@ -43,7 +43,8 @@ graph LR
 ```
 src/
   pages/          telas (Home, Catálogo, Clientes, Configurações)
-  components/     modais e componentes (ComandaModal = PDV)
+  components/     modais e componentes
+    comanda/      PDV: etapas, recibo, pagamento (orquestrados pelo ComandaModal)
   context/        estado global (loja/usuário, configurações, modais)
   services/       acesso a regras de negócio no banco (comandaService)
   docs/           documentação de produto e diagramas
@@ -107,6 +108,7 @@ Migrações ficam em `supabase/migrations/` e são aplicadas em ordem pelo SQL E
 | `20261205_security_hardening.sql` | Remove upload anônimo no Storage e protege `get_user_store_id()` |
 | `20261206_atomic_comanda.sql` | Funções `salvar_comanda` e `cancelar_comanda` (venda atômica) |
 | `20261207_multitenant_fixes.sql` | Marca única por loja, Realtime em `parts` e índices por `store_id` |
+| `20261208_store_phone.sql` | Telefone por loja (`stores.phone`), exibido no recibo |
 
 **Ordem de deploy:** aplique a migration no banco **antes** de publicar o frontend que depende dela. As migrations deste projeto só adicionam coisas, então o frontend antigo continua funcionando depois que elas são aplicadas.
 

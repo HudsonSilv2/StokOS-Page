@@ -8,8 +8,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - CI no GitHub Actions: lint, testes, build e `npm audit` em todo PR e em todo push na `main`. Script `npm test`.
 - `supabase/schema/base_schema.sql`: snapshot versionado das tabelas originais, com RLS e policies, para recriar o banco do zero.
 - Índices por `store_id` nas tabelas consultadas pelo app.
+- Telefone por loja (`stores.phone`) no recibo.
+- Testes do fluxo do PDV (salvar, concluir, estoque insuficiente) e do recibo.
+
+### Alterado
+- `ComandaModal` dividido em componentes em `src/components/comanda/` (de 1.175 para cerca de 460 linhas), sem mudança visual. Recibo digital e prévia agora usam o mesmo componente (`ReceiptView`).
 
 ### Corrigido
+- O telefone do recibo estava fixo no código e aparecia no cupom de todas as lojas. Sem telefone cadastrado, a linha de contato não aparece.
+- Uma loja sem logo exibia o logo de outra loja na Home. Agora exibe o ícone do StokOS.
+- Cupom impresso: nomes de peça e de cliente agora são escapados no HTML.
 - Marcas: o nome era único no banco inteiro. Uma loja nova não conseguia cadastrar uma marca que outra loja já tinha. Agora o nome é único por loja.
 - Alerta de estoque crítico em tempo real: a tabela `parts` não estava na publicação do Realtime, então o alerta só atualizava ao recarregar a página.
 

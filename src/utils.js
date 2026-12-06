@@ -99,6 +99,11 @@ export const downloadReceiptAsImage = async (innerHTML, filename) => {
     }
 };
 
+/** Escapa texto do usuário antes de montar HTML. */
+export const escapeHtml = (value) => String(value ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
 // ── Receipt HTML Builder ─────────────────────────────────────────────
 /**
  * Generates the inner HTML for a receipt from structured data.
@@ -119,7 +124,7 @@ export const downloadReceiptAsImage = async (innerHTML, filename) => {
 export const buildReceiptHTML = ({ storeName, subtitle, date, docId, paymentMethod, items, subtotal, desconto, acrescimo, total, customerName, phone }) => {
     const itemsHtml = items.map(item => `
         <tr>
-            <td style="padding:4px 0;text-align:left;font-size:12px;border-bottom:1px dashed #000;font-weight:bold;line-height:1.2;">${item.nome}</td>
+            <td style="padding:4px 0;text-align:left;font-size:12px;border-bottom:1px dashed #000;font-weight:bold;line-height:1.2;">${escapeHtml(item.nome)}</td>
             <td style="padding:4px 0;text-align:center;font-size:12px;border-bottom:1px dashed #000;font-weight:bold;">${item.qtd}</td>
             <td style="padding:4px 0;text-align:right;font-size:12px;border-bottom:1px dashed #000;font-weight:bold;">R$ ${item.total.toFixed(2)}</td>
         </tr>
@@ -129,7 +134,7 @@ export const buildReceiptHTML = ({ storeName, subtitle, date, docId, paymentMeth
 
     return `
         <div style="text-align:center;margin-bottom:12px;border-bottom:1px dashed #000;padding-bottom:10px;">
-            <h2 style="margin:0;font-size:20px;font-weight:900;letter-spacing:-0.5px;line-height:1;">${storeName?.toUpperCase() || 'STOKOS ERP'}</h2>
+            <h2 style="margin:0;font-size:20px;font-weight:900;letter-spacing:-0.5px;line-height:1;">${escapeHtml(storeName?.toUpperCase() || 'STOKOS ERP')}</h2>
             <p style="margin:4px 0 0;font-size:11px;font-weight:900;text-transform:uppercase;">${subtitle?.toUpperCase()}</p>
         </div>
         
@@ -137,7 +142,7 @@ export const buildReceiptHTML = ({ storeName, subtitle, date, docId, paymentMeth
             <div style="display:flex;justify-content:space-between;"><span>DATA:</span> <span>${date}</span></div>
             <div style="display:flex;justify-content:space-between;"><span>DOC:</span> <span>${docId}</span></div>
             <div style="display:flex;justify-content:space-between;"><span>PGTO:</span> <span>${paymentMethod || 'N/A'}</span></div>
-            ${customerName ? `<div style="display:flex;justify-content:space-between;"><span>CLIENTE:</span> <span>${customerName?.toUpperCase()}</span></div>` : ''}
+            ${customerName ? `<div style="display:flex;justify-content:space-between;"><span>CLIENTE:</span> <span>${escapeHtml(customerName?.toUpperCase())}</span></div>` : ''}
         </div>
 
         <table style="width:100%;border-collapse:collapse;margin-bottom:10px;">
@@ -165,7 +170,7 @@ export const buildReceiptHTML = ({ storeName, subtitle, date, docId, paymentMeth
         <div style="text-align:center;margin-top:25px;font-size:10px;color:#000;font-weight:bold;border-top:1px dashed #000;padding-top:10px;">
             AGRADECEMOS A PREFERÊNCIA!<br>
             <strong style="display:block;margin:6px 0;color:#000;font-size:11px;font-weight:900;">CONFERIR PRODUTO NA HORA DA COMPRA</strong>
-            <div style="font-size:13px;font-weight:900;margin:4px 0;">CONTATO: ${phone || '84 991509170'}</div>
+            ${phone ? `<div style="font-size:13px;font-weight:900;margin:4px 0;">CONTATO: ${escapeHtml(phone)}</div>` : ''}
             <div style="font-size:9px;margin-top:10px;border-top:1px solid #eee;padding-top:4px;">GERADO VIA STOKOS</div>
         </div>
     `;

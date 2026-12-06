@@ -411,7 +411,7 @@ const Home = () => {
             {/* Header Logado */}
             <div className="w-full max-w-5xl mx-auto flex flex-col sm:flex-row justify-between items-center mb-6 md:mb-16 animate-fade-in bg-white/50 backdrop-blur-md px-6 py-4 rounded-2xl border border-gray-200 shadow-sm gap-4 sm:gap-0">
                 <div className="flex items-center gap-3 sm:gap-4 w-full sm:w-auto">
-                    <img src={store?.logo_url || "https://qmknlcsxnyeqmfjlnhml.supabase.co/storage/v1/object/public/stokos-images/ailtonmotopecas.png"} alt={store?.name} className="h-12 w-12 sm:h-16 sm:w-16 object-contain rounded-lg bg-white p-1 flex-shrink-0 border border-gray-100 shadow-sm" />
+                    <img src={store?.logo_url || "/stokos_icon.png"} alt={store?.name} className="h-12 w-12 sm:h-16 sm:w-16 object-contain rounded-lg bg-white p-1 flex-shrink-0 border border-gray-100 shadow-sm" />
                     <div className="h-8 w-px bg-gray-200 hidden sm:block"></div>
                     <div className="flex flex-col min-w-0">
                         <span className="text-[10px] font-black text-gray-500 uppercase tracking-tight mb-0.5">
