@@ -1,6 +1,6 @@
 # StokOS
 
-**Versão 4.4.1** · [Changelog](CHANGELOG.md)
+**Versão 4.5.0** · [Changelog](CHANGELOG.md)
 
 StokOS é um sistema de **PDV e gestão de estoque para oficinas de motos e autopeças**, feito para rodar no celular, no balcão ou no PC. Ele cobre o ciclo inteiro do atendimento, desde a moto entrar na oficina até o recibo e o lançamento no caixa. Funciona como SaaS multi-loja: cada oficina enxerga apenas os próprios dados.
 

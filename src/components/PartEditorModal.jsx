@@ -1,580 +1,495 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { X, Save, Box, Search, ChevronDown, Package, Infinity as InfinityIcon, DollarSign, Layers, Plus, Check } from 'lucide-react';
+import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { X, Save, Box, Package, Infinity as InfinityIcon, DollarSign, Layers, Eye, Loader2, ImageOff } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
+import Section from './part-editor/Section';
+import Field, { NewBadge } from './part-editor/Field';
+import SearchableSelect from './part-editor/SearchableSelect';
+import NumberStepper from './part-editor/NumberStepper';
+import ModelChips from './part-editor/ModelChips';
+import ToggleRow from './part-editor/ToggleRow';
+import { fieldBase } from './part-editor/styles';
 
-/* ─── Apple-style Searchable Select com auto-criação ─── */
-const SearchableSelect = ({ options, value, onChange, placeholder, allowCreate = false, pendingLabel = '' }) => {
-    const [isOpen, setIsOpen] = useState(false);
-    const [inputText, setInputText] = useState('');
-    const wrapperRef = useRef(null);
+const EMPTY_FORM = {
+    categoria: '',
+    subcategoria: '',
+    nome: '',
+    marca: '',
+    fornecedor_id: '',
+    modelos_compativeis: [],
+    valor: '',
+    quantidade_estoque: '',
+    estoque_minimo: 0,
+    estoque_maximo: 0,
+    image_url: '',
+    identificacao_ano: '',
+    ativo: true,
+};
 
-    // Sync external value → inputText when the modal opens / value changes.
-    // Adjusting state during render (instead of in an effect) avoids a cascading re-render.
-    // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
-    // Compared by resolved label (not by `options` identity, which is a new array on every parent render).
-    const externalLabel = value
-        ? (options.find(o => o.value === value)?.label ?? value)
-        : (pendingLabel || '');
-    const [syncedLabel, setSyncedLabel] = useState(null);
-    if (syncedLabel !== externalLabel) {
-        setSyncedLabel(externalLabel);
-        setInputText(externalLabel);
-    }
+const DESKTOP_QUERY = '(min-width: 640px)';
+const subscribeDesktop = (cb) => {
+    if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+    const mq = window.matchMedia(DESKTOP_QUERY);
+    mq.addEventListener?.('change', cb);
+    return () => mq.removeEventListener?.('change', cb);
+};
+const getDesktop = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(DESKTOP_QUERY).matches : true);
+const useIsDesktop = () => useSyncExternalStore(subscribeDesktop, getDesktop, () => true);
 
-    useEffect(() => {
-        const handler = (e) => {
-            if (wrapperRef.current && !wrapperRef.current.contains(e.target)) setIsOpen(false);
-        };
-        document.addEventListener('mousedown', handler);
-        return () => document.removeEventListener('mousedown', handler);
-    }, []);
+/** Garante que o valor atual apareça nas opções, mesmo que não esteja na lista configurada. */
+const withCurrent = (options, current) =>
+    current && !options.some(o => o.value === current) ? [{ value: current, label: current }, ...options] : options;
 
-    const selectedOption = options.find(o => o.value === value);
-    const displayValue = selectedOption ? selectedOption.label : '';
-    const trimmed = inputText.trim();
-    const filtered = options.filter(o => o.label.toLowerCase().includes(trimmed.toLowerCase()));
-    const exactMatch = options.find(o => o.label.toLowerCase() === trimmed.toLowerCase());
-    const canCreate = allowCreate && trimmed !== '' && !exactMatch;
-
-    const isUnsaved = pendingLabel && !value;
+const ImagePreview = ({ url }) => {
+    const [failedUrl, setFailedUrl] = useState(null);
+    const valid = /^https?:\/\/\S+$/i.test(url || '');
+    const failed = failedUrl === url;
 
     return (
-        <div ref={wrapperRef} className="relative w-full">
-            <button
-                type="button"
-                className={`w-full h-11 px-4 border rounded-2xl flex items-center justify-between cursor-pointer transition-all duration-200 text-sm ${isOpen ? 'bg-white border-primary ring-2 ring-primary/15 shadow-sm' : isUnsaved ? 'bg-orange-50 border-orange-300' : 'bg-surface border-gray-200/80 hover:border-gray-300'}`}
-                onClick={() => { setIsOpen(!isOpen); }}
-            >
-                <span className={`truncate ${isUnsaved ? 'text-orange-700 font-semibold' : displayValue ? 'text-text-dark font-medium' : 'text-gray-400'}`}>
-                    {isUnsaved ? pendingLabel : (displayValue || placeholder)}
-                </span>
-                <div className="flex items-center gap-1.5 shrink-0">
-                    {isUnsaved && (
-                        <span className="text-[10px] font-bold text-orange-600 bg-orange-100 px-1.5 py-0.5 rounded-md uppercase tracking-wider">Novo</span>
-                    )}
-                    <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
-                </div>
-            </button>
-
-            {isOpen && (
-                <div className="absolute z-[60] w-full mt-1.5 bg-white border border-gray-100 rounded-2xl shadow-2xl shadow-black/8 max-h-72 flex flex-col overflow-hidden">
-                    <div className="p-2">
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                            <input
-                                autoFocus
-                                type="text"
-                                className="w-full h-9 pl-9 pr-3 text-sm bg-background border-none rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/15 text-text-dark placeholder:text-gray-400"
-                                placeholder="Pesquisar ou digitar novo..."
-                                value={inputText}
-                                onChange={(e) => {
-                                    setInputText(e.target.value);
-                                    // If user starts typing, clear the selected value
-                                    if (value) onChange({ type: 'clear' });
-                                }}
-                            />
-                        </div>
-                    </div>
-
-                    <div className="overflow-y-auto px-1.5 pb-1.5 max-h-56">
-                        {/* Clear option */}
-                        <div
-                            className="px-3 py-2.5 text-sm text-gray-400 hover:bg-background rounded-xl cursor-pointer transition-colors"
-                            onClick={() => { onChange({ type: 'clear' }); setInputText(''); setIsOpen(false); }}
-                        >
-                            {placeholder}
-                        </div>
-
-                        {/* Existing options */}
-                        {filtered.length === 0 && !canCreate ? (
-                            <div className="px-3 py-5 text-sm text-gray-400 text-center">
-                                {trimmed ? 'Nenhum resultado' : 'Nenhum item cadastrado'}
-                            </div>
-                        ) : (
-                            filtered.map(opt => (
-                                <div
-                                    key={opt.value}
-                                    className={`px-3 py-2.5 text-sm rounded-xl cursor-pointer transition-colors flex items-center justify-between ${value === opt.value ? 'bg-primary/8 text-primary font-semibold' : 'text-text-dark hover:bg-background'}`}
-                                    onClick={() => { onChange({ type: 'select', value: opt.value, label: opt.label }); setInputText(opt.label); setIsOpen(false); }}
-                                >
-                                    {opt.label}
-                                    {value === opt.value && <Check className="w-4 h-4 text-primary" />}
-                                </div>
-                            ))
-                        )}
-
-                        {/* Create new option */}
-                        {canCreate && (
-                            <div
-                                className="px-3 py-3 rounded-xl cursor-pointer transition-colors flex items-center gap-3 border-t border-gray-50 mt-1 hover:bg-blue-50 group"
-                                onClick={() => { onChange({ type: 'create', label: trimmed }); setIsOpen(false); }}
-                            >
-                                <div className="w-7 h-7 rounded-full bg-primary flex items-center justify-center shadow-sm shadow-primary/20 shrink-0 group-hover:scale-110 transition-transform">
-                                    <Plus className="w-3.5 h-3.5 text-white" />
-                                </div>
-                                <div>
-                                    <p className="text-sm font-bold text-gray-900 leading-tight">Criar → "{trimmed}"</p>
-                                    <p className="text-[10px] text-gray-400 font-medium mt-0.5">Será cadastrado ao salvar a peça</p>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </div>
+        <div className="w-11 h-11 shrink-0 rounded-xl border border-gray-200 bg-background overflow-hidden flex items-center justify-center">
+            {valid && !failed ? (
+                <img src={url} alt="" className="w-full h-full object-cover" onError={() => setFailedUrl(url)} />
+            ) : failed ? (
+                <ImageOff className="w-4 h-4 text-gray-300" />
+            ) : (
+                <Package className="w-4 h-4 text-gray-300" />
             )}
         </div>
     );
 };
 
-/* ─── Apple-style Toggle Switch ─── */
-const ToggleSwitch = ({ checked, onChange, label, sublabel, dangerous }) => {
-    const color = dangerous
-        ? (checked ? 'bg-red-500' : 'bg-gray-300')
-        : (checked ? 'bg-primary' : 'bg-gray-300');
-
-    return (
-        <label className="flex items-center gap-3 cursor-pointer select-none">
-            <button
-                type="button"
-                role="switch"
-                aria-checked={checked}
-                onClick={() => onChange(!checked)}
-                className={`relative inline-flex h-[26px] w-[46px] shrink-0 items-center rounded-full transition-colors duration-300 ease-in-out focus:outline-none ${color}`}
-            >
-                <span className={`inline-block h-[22px] w-[22px] transform rounded-full bg-white shadow-md transition-transform duration-300 ease-in-out ${checked ? 'translate-x-[22px]' : 'translate-x-[2px]'}`} />
-            </button>
-            <div className="flex flex-col">
-                <span className={`text-sm font-semibold ${dangerous ? 'text-red-700' : 'text-text-dark'}`}>{label}</span>
-                {sublabel && <span className={`text-xs ${dangerous ? 'text-red-500' : 'text-text-dim'}`}>{sublabel}</span>}
-            </div>
-        </label>
-    );
-};
-
-const SectionLabel = ({ icon: Icon, title }) => (
-    <div className="flex items-center gap-2 mb-3 mt-1">
-        {Icon && <Icon className="w-4 h-4 text-primary" />}
-        <h3 className="text-xs font-bold text-text-dim uppercase tracking-widest">{title}</h3>
-    </div>
-);
-
-const inputClass = "w-full h-11 px-4 text-sm text-text-dark bg-surface border border-gray-200/80 rounded-2xl transition-all duration-200 placeholder:text-gray-400 hover:border-gray-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary";
-const inputMonoClass = "w-full h-11 px-4 text-sm font-mono text-text-dark bg-surface border border-gray-200/80 rounded-2xl transition-all duration-200 placeholder:text-gray-400 hover:border-gray-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/15 focus:border-primary";
-
 const PartEditorModal = ({ isOpen, onClose, onSave, initialData }) => {
     const { categories, suppliers, motorcycleModels, brands, infiniteStockMode, addBrand, addSupplier } = useSettings();
+    const isDesktop = useIsDesktop();
+    const reduceMotion = useReducedMotion();
+    const nameRef = useRef(null);
 
-    // Pending states for auto-creation (text typed but not yet saved to DB)
+    // Texto digitado para marca/fornecedor novos, criados só ao salvar.
     const [brandPending, setBrandPending] = useState('');
     const [supplierPending, setSupplierPending] = useState('');
-
-    const [formData, setFormData] = useState({
-        categoria: '',
-        subcategoria: '',
-        nome: '',
-        marca: '',
-        fornecedor_id: '',
-        modelos_compativeis: [],
-        valor: '',
-        quantidade_estoque: '',
-        estoque_minimo: 0,
-        estoque_maximo: 0,
-        image_url: '',
-        identificacao_ano: '',
-        ativo: true
-    });
+    const [saving, setSaving] = useState(false);
+    const [formData, setFormData] = useState(EMPTY_FORM);
+    const [triedSubmit, setTriedSubmit] = useState(false);
+    const panelRef = useRef(null);
 
     useEffect(() => {
         const timer = setTimeout(() => {
             if (initialData) {
                 setFormData({
+                    ...EMPTY_FORM,
                     ...initialData,
+                    categoria: initialData.categoria || '',
                     subcategoria: initialData.subcategoria || '',
                     nome: initialData.nome || '',
                     marca: initialData.marca || '',
                     fornecedor_id: initialData.fornecedor_id || '',
                     modelos_compativeis: initialData.modelos_compativeis || [],
+                    image_url: initialData.image_url || '',
+                    identificacao_ano: initialData.identificacao_ano || '',
                     estoque_minimo: initialData.estoque_minimo || 0,
                     estoque_maximo: initialData.estoque_maximo || 0,
-                    ativo: initialData.ativo !== undefined ? initialData.ativo : true
+                    ativo: initialData.ativo !== undefined ? initialData.ativo : true,
                 });
             } else {
-                setFormData({
-                    categoria: '',
-                    subcategoria: '',
-                    nome: '',
-                    marca: '',
-                    fornecedor_id: '',
-                    modelos_compativeis: [],
-                    valor: '',
-                    quantidade_estoque: '',
-                    estoque_minimo: 0,
-                    estoque_maximo: 0,
-                    identificacao_ano: '',
-                    ativo: true
-                });
+                setFormData(EMPTY_FORM);
             }
-            // Reset pending states when modal opens
             setBrandPending('');
             setSupplierPending('');
+            setSaving(false);
+            setTriedSubmit(false);
         }, 0);
         return () => clearTimeout(timer);
     }, [initialData, isOpen]);
 
-    if (!isOpen) return null;
+    // Trava o scroll da página por trás do modal.
+    useEffect(() => {
+        if (!isOpen) return;
+        const previous = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => { document.body.style.overflow = previous; };
+    }, [isOpen]);
 
-    const handleChange = (e) => {
-        const { name, value, type, checked } = e.target;
-        setFormData(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
-    };
+    // Foco inicial: no desktop, peça nova abre com o cursor no nome. No celular, foca o painel
+    // (sem abrir o teclado), o que também faz o Esc funcionar.
+    useEffect(() => {
+        if (!isOpen) return;
+        const t = setTimeout(() => {
+            if (!initialData && isDesktop) nameRef.current?.focus();
+            else panelRef.current?.focus({ preventScroll: true });
+        }, 60);
+        return () => clearTimeout(t);
+    }, [isOpen, initialData, isDesktop]);
 
-    /* ── Brand selection handler ── */
+    const set = (patch) => setFormData(prev => ({ ...prev, ...patch }));
+    const handleChange = (e) => set({ [e.target.name]: e.target.value });
+
     const handleBrandChange = (event) => {
-        if (event.type === 'select') {
-            setFormData(prev => ({ ...prev, marca: event.label }));
-            setBrandPending('');
-        } else if (event.type === 'create') {
-            setFormData(prev => ({ ...prev, marca: '' }));
-            setBrandPending(event.label);
-        } else if (event.type === 'clear') {
-            setFormData(prev => ({ ...prev, marca: '' }));
-            setBrandPending('');
-        }
+        if (event.type === 'select') { set({ marca: event.label }); setBrandPending(''); }
+        else if (event.type === 'create') { set({ marca: '' }); setBrandPending(event.label); }
+        else { set({ marca: '' }); setBrandPending(''); }
     };
 
-    /* ── Supplier selection handler ── */
     const handleSupplierChange = (event) => {
-        if (event.type === 'select') {
-            setFormData(prev => ({ ...prev, fornecedor_id: event.value }));
-            setSupplierPending('');
-        } else if (event.type === 'create') {
-            setFormData(prev => ({ ...prev, fornecedor_id: '' }));
-            setSupplierPending(event.label);
-        } else if (event.type === 'clear') {
-            setFormData(prev => ({ ...prev, fornecedor_id: '' }));
-            setSupplierPending('');
-        }
+        if (event.type === 'select') { set({ fornecedor_id: event.value }); setSupplierPending(''); }
+        else if (event.type === 'create') { set({ fornecedor_id: '' }); setSupplierPending(event.label); }
+        else { set({ fornecedor_id: '' }); setSupplierPending(''); }
     };
+
+    const handleCategoryChange = (event) =>
+        set({ categoria: event.type === 'select' ? event.value : '', subcategoria: '' });
+
+    const handleSubcategoryChange = (event) =>
+        set({ subcategoria: event.type === 'clear' ? '' : (event.value ?? event.label) });
 
     const handleModelToggle = (modelName) => {
         setFormData(prev => {
             const list = prev.modelos_compativeis || [];
-            if (list.includes(modelName)) {
-                return { ...prev, modelos_compativeis: list.filter(m => m !== modelName) };
-            } else {
-                return { ...prev, modelos_compativeis: [...list, modelName] };
-            }
+            return {
+                ...prev,
+                modelos_compativeis: list.includes(modelName) ? list.filter(m => m !== modelName) : [...list, modelName],
+            };
         });
     };
 
-    /* ── Auto-create brand/supplier before saving ── */
+    const minNum = parseInt(formData.estoque_minimo || 0, 10) || 0;
+    const maxNum = parseInt(formData.estoque_maximo || 0, 10) || 0;
+    const stockRangeError = !infiniteStockMode && maxNum > 0 && maxNum < minNum
+        ? 'O máximo não pode ser menor que o mínimo.'
+        : null;
+    const categoryMissing = triedSubmit && !formData.categoria;
+
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setTriedSubmit(true);
+        if (!formData.categoria || stockRangeError || saving) return;
 
-        let finalMarca = formData.marca;
-        let finalFornecedorId = formData.fornecedor_id;
+        setSaving(true);
+        try {
+            let finalMarca = formData.marca;
+            let finalFornecedorId = formData.fornecedor_id;
 
-        // 1. Create brand if pending
-        if (brandPending.trim()) {
-            const exactMatch = brands.find(b => b.name.toLowerCase() === brandPending.trim().toLowerCase());
-            if (exactMatch) {
-                finalMarca = exactMatch.name;
-            } else {
-                await addBrand(brandPending.trim());
-                finalMarca = brandPending.trim();
+            const brandName = brandPending.trim();
+            if (brandName) {
+                const match = brands.find(b => b.name.toLowerCase() === brandName.toLowerCase());
+                if (!match) await addBrand(brandName);
+                finalMarca = match ? match.name : brandName;
             }
-        }
 
-        // 2. Create supplier if pending
-        if (supplierPending.trim()) {
-            const exactMatch = suppliers.find(s => s.name.toLowerCase() === supplierPending.trim().toLowerCase());
-            if (exactMatch) {
-                finalFornecedorId = exactMatch.id;
-            } else {
-                const newSupplier = await addSupplier(supplierPending.trim());
-                finalFornecedorId = newSupplier?.id || null;
+            const supplierName = supplierPending.trim();
+            if (supplierName) {
+                const match = suppliers.find(s => s.name.toLowerCase() === supplierName.toLowerCase());
+                if (match) finalFornecedorId = match.id;
+                else finalFornecedorId = (await addSupplier(supplierName))?.id || null;
             }
-        }
 
-        onSave({
-            ...formData,
-            marca: finalMarca,
-            valor: Math.max(0, parseFloat(formData.valor) || 0),
-            quantidade_estoque: Math.max(0, parseInt(formData.quantidade_estoque, 10) || 0),
-            estoque_minimo: Math.max(0, parseInt(formData.estoque_minimo || 0, 10)),
-            estoque_maximo: Math.max(0, parseInt(formData.estoque_maximo || 0, 10)),
-            fornecedor_id: finalFornecedorId || null
-        });
+            await onSave({
+                ...formData,
+                marca: finalMarca,
+                valor: Math.max(0, parseFloat(formData.valor) || 0),
+                quantidade_estoque: Math.max(0, parseInt(formData.quantidade_estoque, 10) || 0),
+                estoque_minimo: Math.max(0, minNum),
+                estoque_maximo: Math.max(0, maxNum),
+                fornecedor_id: finalFornecedorId || null,
+            });
+        } finally {
+            setSaving(false);
+        }
     };
 
-    const selectedCount = (formData.modelos_compativeis || []).length;
+    const handleKeyDown = (e) => {
+        if (e.key === 'Escape' && !saving) onClose();
+    };
+
+    const categoryOptions = withCurrent(
+        (categories || []).map(c => ({ value: c.name, label: c.name })),
+        formData.categoria
+    );
+    const subOptions = withCurrent(
+        ((categories || []).find(c => c.name === formData.categoria)?.subcategories || []).map(s => ({ value: s, label: s })),
+        formData.subcategoria
+    );
+    const selectedModels = formData.modelos_compativeis || [];
+
+    const panelMotion = reduceMotion
+        ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
+        : isDesktop
+            ? { initial: { opacity: 0, y: 12, scale: 0.98 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, y: 8, scale: 0.98 } }
+            : { initial: { y: '100%' }, animate: { y: 0 }, exit: { y: '100%' } };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 backdrop-blur-sm animate-fade-in">
-            <div className="bg-background sm:rounded-3xl shadow-2xl w-full max-w-2xl h-full sm:h-auto overflow-hidden flex flex-col max-h-full sm:max-h-[92vh]">
+        <AnimatePresence>
+            {isOpen && (
+                <motion.div
+                    key="part-editor"
+                    className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4"
+                    onKeyDown={handleKeyDown}
+                >
+                    <motion.div
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-black/40"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.18 }}
+                        onClick={() => !saving && onClose()}
+                    />
 
-                {/* ─── Header ─── */}
-                <div className="px-6 py-4 flex items-center justify-between bg-white border-b border-gray-100">
-                    <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-2xl bg-primary/10 flex items-center justify-center">
-                            <Package className="w-4.5 h-4.5 text-primary" />
-                        </div>
-                        <div>
-                            <h2 className="text-base font-bold text-text-dark leading-tight">
-                                {initialData ? 'Editar Peça' : 'Nova Peça'}
-                            </h2>
-                            <p className="text-xs text-text-dim">Cadastro do catálogo</p>
-                        </div>
-                    </div>
-                    <button onClick={onClose} className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 transition-colors">
-                        <X className="w-4 h-4" />
-                    </button>
-                </div>
-
-                {/* ─── Body ─── */}
-                <div className="flex-1 overflow-y-auto">
-                    <form id="part-form" onSubmit={handleSubmit} className="p-6 space-y-7">
-
-                        {/* ── Identificação ── */}
-                        <section>
-                            <SectionLabel icon={Box} title="Identificação" />
-                            <div className="space-y-3">
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div>
-                                        <label className="block text-xs font-semibold text-text-dim mb-1.5">Categoria *</label>
-                                        <select
-                                            required
-                                            name="categoria"
-                                            value={formData.categoria}
-                                            onChange={(e) => setFormData(prev => ({ ...prev, categoria: e.target.value, subcategoria: '' }))}
-                                            className={inputClass + ' appearance-none'}
-                                        >
-                                            <option value="">Selecione...</option>
-                                            {categories.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-semibold text-text-dim mb-1.5">Nome do Produto *</label>
-                                        <input
-                                            required
-                                            name="nome"
-                                            value={formData.nome}
-                                            onChange={handleChange}
-                                            className={inputClass}
-                                            placeholder="Ex: Pneu Traseiro 90/90"
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div>
-                                        <label className="block text-xs font-semibold text-text-dim mb-1.5">
-                                            Marca / Fabricante
-                                            {brandPending && (
-                                                <span className="ml-2 text-[10px] font-bold text-orange-600 bg-orange-100 px-1.5 py-0.5 rounded-md uppercase tracking-wider">Será criada</span>
-                                            )}
-                                        </label>
-                                        <SearchableSelect
-                                            placeholder="Genérica / S/ Marca"
-                                            value={formData.marca}
-                                            onChange={handleBrandChange}
-                                            options={(brands || []).map(b => ({ value: b.name, label: b.name }))}
-                                            allowCreate
-                                            pendingLabel={brandPending}
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-semibold text-text-dim mb-1.5">
-                                            Fornecedor Principal
-                                            {supplierPending && (
-                                                <span className="ml-2 text-[10px] font-bold text-orange-600 bg-orange-100 px-1.5 py-0.5 rounded-md uppercase tracking-wider">Será criado</span>
-                                            )}
-                                        </label>
-                                        <SearchableSelect
-                                            placeholder="Livre / Desconhecido"
-                                            value={formData.fornecedor_id}
-                                            onChange={handleSupplierChange}
-                                            options={(suppliers || []).map(sup => ({ value: sup.id, label: sup.name }))}
-                                            allowCreate
-                                            pendingLabel={supplierPending}
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div>
-                                        <label className="block text-xs font-semibold text-text-dim mb-1.5">URL da Imagem</label>
-                                        <input
-                                            name="image_url"
-                                            value={formData.image_url}
-                                            onChange={handleChange}
-                                            className={inputClass}
-                                            placeholder="https://..."
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-semibold text-text-dim mb-1.5">Ano / Período</label>
-                                        <input
-                                            name="identificacao_ano"
-                                            value={formData.identificacao_ano}
-                                            onChange={handleChange}
-                                            className={inputClass}
-                                            placeholder="Ex: 2018-2022"
-                                        />
-                                    </div>
-                                </div>
+                    <motion.div
+                        ref={panelRef}
+                        tabIndex={-1}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="part-editor-title"
+                        {...panelMotion}
+                        transition={{ duration: isDesktop ? 0.18 : 0.24, ease: [0.16, 1, 0.3, 1] }}
+                        className="relative bg-background w-full sm:max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden focus:outline-none"
+                    >
+                        {/* Header */}
+                        <div className="bg-white border-b border-gray-100 shrink-0">
+                            <div className="sm:hidden flex justify-center pt-2" aria-hidden="true">
+                                <span className="w-10 h-1 rounded-full bg-gray-200" />
                             </div>
-                        </section>
-
-                        {/* ── Compatibilidade ── */}
-                        <section>
-                            <SectionLabel icon={Layers} title="Compatibilidade (Motos)" />
-                            <div className="bg-white border border-gray-200/80 rounded-2xl overflow-hidden">
-                                <div className="p-3 max-h-40 overflow-y-auto flex flex-wrap gap-1.5">
-                                    {motorcycleModels.length === 0 ? (
-                                        <span className="text-gray-400 text-sm py-2 px-1">Nenhum modelo cadastrado. Adicione em Configurações.</span>
-                                    ) : (
-                                        motorcycleModels.map(mod => {
-                                            const isSelected = (formData.modelos_compativeis || []).includes(mod.name);
-                                            return (
-                                                <button
-                                                    key={mod.id}
-                                                    type="button"
-                                                    onClick={() => handleModelToggle(mod.name)}
-                                                    className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all duration-200 border ${isSelected
-                                                        ? 'bg-primary text-white border-primary shadow-sm shadow-primary/20'
-                                                        : 'bg-surface text-text-dim border-gray-200/80 hover:border-gray-300 hover:bg-white'
-                                                    }`}
-                                                >
-                                                    {mod.name}
-                                                </button>
-                                            );
-                                        })
-                                    )}
+                            <div className="px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                                        <Package className="w-5 h-5 text-primary" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <h2 id="part-editor-title" className="text-base font-bold text-text-dark leading-tight">
+                                            {initialData ? 'Editar peça' : 'Nova peça'}
+                                        </h2>
+                                        <p className="text-xs text-gray-500 truncate">
+                                            {initialData?.nome || 'Preencha os dados para o catálogo'}
+                                        </p>
+                                    </div>
                                 </div>
-                                {selectedCount > 0 && (
-                                    <div className="px-4 py-2 bg-surface border-t border-gray-100 flex items-center justify-between">
-                                        <span className="text-xs text-text-dim font-medium">{selectedCount} modelo{selectedCount !== 1 ? 's' : ''} selecionado{selectedCount !== 1 ? 's' : ''}</span>
+                                <button
+                                    type="button"
+                                    onClick={onClose}
+                                    disabled={saving}
+                                    aria-label="Fechar"
+                                    className="w-10 h-10 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 transition-colors shrink-0 disabled:opacity-50"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Body */}
+                        <div className="flex-1 overflow-y-auto overscroll-contain">
+                            <form id="part-form" onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
+
+                                <Section icon={Box} title="Identificação" description="Como a peça aparece no catálogo e nas vendas.">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-4">
+                                        <Field label="Nome do produto" htmlFor="pe-nome" required className="sm:col-span-2">
+                                            <input
+                                                ref={nameRef}
+                                                id="pe-nome"
+                                                required
+                                                name="nome"
+                                                autoComplete="off"
+                                                value={formData.nome}
+                                                onChange={handleChange}
+                                                className={fieldBase}
+                                                placeholder="Ex: Pneu traseiro 90/90-18"
+                                            />
+                                        </Field>
+
+                                        <Field label="Categoria" htmlFor="pe-categoria" required error={categoryMissing ? 'Escolha uma categoria.' : null}>
+                                            <SearchableSelect
+                                                id="pe-categoria"
+                                                placeholder="Selecione..."
+                                                emptyLabel="Cadastre categorias em Configurações"
+                                                value={formData.categoria}
+                                                onChange={handleCategoryChange}
+                                                options={categoryOptions}
+                                                invalid={categoryMissing}
+                                            />
+                                        </Field>
+
+                                        <Field label="Subcategoria" htmlFor="pe-subcategoria">
+                                            <SearchableSelect
+                                                id="pe-subcategoria"
+                                                placeholder={formData.categoria ? 'Opcional' : 'Escolha a categoria'}
+                                                emptyLabel="Digite para criar"
+                                                value={formData.subcategoria}
+                                                onChange={handleSubcategoryChange}
+                                                options={subOptions}
+                                                allowCreate
+                                                createHint="Usado só nesta peça"
+                                            />
+                                        </Field>
+
+                                        <Field label="Marca / fabricante" htmlFor="pe-marca" badge={brandPending && <NewBadge>Será criada</NewBadge>}>
+                                            <SearchableSelect
+                                                id="pe-marca"
+                                                placeholder="Sem marca"
+                                                value={formData.marca}
+                                                onChange={handleBrandChange}
+                                                options={(brands || []).map(b => ({ value: b.name, label: b.name }))}
+                                                allowCreate
+                                                pendingLabel={brandPending}
+                                            />
+                                        </Field>
+
+                                        <Field label="Fornecedor principal" htmlFor="pe-fornecedor" badge={supplierPending && <NewBadge>Será criado</NewBadge>}>
+                                            <SearchableSelect
+                                                id="pe-fornecedor"
+                                                placeholder="Não informado"
+                                                value={formData.fornecedor_id}
+                                                onChange={handleSupplierChange}
+                                                options={(suppliers || []).map(sup => ({ value: sup.id, label: sup.name }))}
+                                                allowCreate
+                                                pendingLabel={supplierPending}
+                                            />
+                                        </Field>
+                                    </div>
+                                </Section>
+
+                                <Section icon={DollarSign} title="Preço e estoque">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-4">
+                                        <Field label="Preço de venda" htmlFor="pe-valor" required>
+                                            <div className="relative">
+                                                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-400 pointer-events-none">R$</span>
+                                                <input
+                                                    id="pe-valor"
+                                                    required
+                                                    type="number"
+                                                    inputMode="decimal"
+                                                    min="0"
+                                                    step="0.01"
+                                                    name="valor"
+                                                    value={formData.valor}
+                                                    onChange={handleChange}
+                                                    className={`${fieldBase} pl-10 font-mono tabular-nums`}
+                                                    placeholder="0,00"
+                                                />
+                                            </div>
+                                        </Field>
+
+                                        <Field label="Estoque atual" htmlFor="pe-estoque" required>
+                                            <NumberStepper
+                                                id="pe-estoque"
+                                                name="quantidade_estoque"
+                                                label="estoque atual"
+                                                required
+                                                value={formData.quantidade_estoque}
+                                                onChange={(v) => set({ quantidade_estoque: v })}
+                                            />
+                                        </Field>
+
+                                        {infiniteStockMode ? (
+                                            <div className="sm:col-span-2 flex items-center gap-2.5 px-3 py-2.5 bg-blue-50 rounded-xl">
+                                                <InfinityIcon className="w-4 h-4 text-blue-500 shrink-0" />
+                                                <span className="text-xs text-blue-700 font-medium">Modo estoque infinito ativo: alertas de mínimo e máximo desligados.</span>
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <Field label="Estoque mínimo" htmlFor="pe-min" hint="Abaixo disso, entra na lista de reposição.">
+                                                    <NumberStepper
+                                                        id="pe-min"
+                                                        name="estoque_minimo"
+                                                        label="estoque mínimo"
+                                                        value={formData.estoque_minimo}
+                                                        onChange={(v) => set({ estoque_minimo: v })}
+                                                    />
+                                                </Field>
+                                                <Field label="Estoque máximo" htmlFor="pe-max" hint="Base da sugestão de compra." error={stockRangeError}>
+                                                    <NumberStepper
+                                                        id="pe-max"
+                                                        name="estoque_maximo"
+                                                        label="estoque máximo"
+                                                        value={formData.estoque_maximo}
+                                                        onChange={(v) => set({ estoque_maximo: v })}
+                                                    />
+                                                </Field>
+                                            </>
+                                        )}
+                                    </div>
+                                </Section>
+
+                                <Section
+                                    icon={Layers}
+                                    title="Motos compatíveis"
+                                    description={selectedModels.length ? `${selectedModels.length} selecionada${selectedModels.length > 1 ? 's' : ''}` : 'Toque para marcar os modelos.'}
+                                    aside={selectedModels.length > 0 && (
                                         <button
                                             type="button"
-                                            onClick={() => setFormData(prev => ({ ...prev, modelos_compativeis: [] }))}
-                                            className="text-xs text-primary font-semibold hover:text-primary/80 transition-colors"
+                                            onClick={() => set({ modelos_compativeis: [] })}
+                                            className="text-xs font-semibold text-primary hover:text-primary/80 h-8 px-2 -mr-2 rounded-lg"
                                         >
                                             Limpar
                                         </button>
-                                    </div>
-                                )}
-                            </div>
-                        </section>
+                                    )}
+                                >
+                                    <ModelChips models={motorcycleModels || []} selected={selectedModels} onToggle={handleModelToggle} />
+                                </Section>
 
-                        {/* ── Estoque e Finanças ── */}
-                        <section>
-                            <SectionLabel icon={DollarSign} title="Estoque e Finanças" />
-                            <div className="bg-white border border-gray-200/80 rounded-2xl p-4 space-y-4">
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div>
-                                        <label className="block text-xs font-semibold text-text-dim mb-1.5">Preço de Venda (R$) *</label>
-                                        <input
-                                            required
-                                            type="number"
-                                            min="0"
-                                            step="0.01"
-                                            name="valor"
-                                            value={formData.valor}
-                                            onChange={handleChange}
-                                            className={inputMonoClass}
-                                            placeholder="0,00"
+                                <Section icon={Eye} title="Detalhes e visibilidade">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-4">
+                                        <Field label="Ano / período" htmlFor="pe-ano">
+                                            <input
+                                                id="pe-ano"
+                                                name="identificacao_ano"
+                                                value={formData.identificacao_ano}
+                                                onChange={handleChange}
+                                                className={fieldBase}
+                                                placeholder="Ex: 2018-2022"
+                                            />
+                                        </Field>
+                                        <Field label="Imagem (URL)" htmlFor="pe-img">
+                                            <div className="flex gap-2">
+                                                <input
+                                                    id="pe-img"
+                                                    name="image_url"
+                                                    type="url"
+                                                    inputMode="url"
+                                                    value={formData.image_url}
+                                                    onChange={handleChange}
+                                                    className={`${fieldBase} min-w-0`}
+                                                    placeholder="https://..."
+                                                />
+                                                <ImagePreview url={formData.image_url} />
+                                            </div>
+                                        </Field>
+                                    </div>
+                                    <div className="border-t border-gray-100 mt-5 pt-4">
+                                        <ToggleRow
+                                            checked={formData.ativo}
+                                            onChange={(val) => set({ ativo: val })}
+                                            label="Visível no catálogo"
+                                            description="Aparece no catálogo e no PDV."
+                                            offDescription="Oculta: não aparece nas vendas."
                                         />
                                     </div>
-                                    <div>
-                                        <label className="block text-xs font-semibold text-text-dim mb-1.5">Estoque Atual *</label>
-                                        <input
-                                            required
-                                            type="number"
-                                            min="0"
-                                            name="quantidade_estoque"
-                                            value={formData.quantidade_estoque}
-                                            onChange={handleChange}
-                                            className={inputMonoClass}
-                                            placeholder="0"
-                                        />
-                                    </div>
-                                </div>
+                                </Section>
+                            </form>
+                        </div>
 
-                                {!infiniteStockMode && (
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div>
-                                            <label className="block text-xs font-semibold text-text-dim mb-1.5">Estoque Mínimo</label>
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                name="estoque_minimo"
-                                                value={formData.estoque_minimo}
-                                                onChange={handleChange}
-                                                className={inputMonoClass}
-                                                placeholder="0"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-semibold text-text-dim mb-1.5">Estoque Máximo</label>
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                name="estoque_maximo"
-                                                value={formData.estoque_maximo}
-                                                onChange={handleChange}
-                                                className={inputMonoClass}
-                                                placeholder="0"
-                                            />
-                                        </div>
-                                    </div>
-                                )}
-
-                                {infiniteStockMode && (
-                                    <div className="flex items-center gap-2.5 px-3 py-2.5 bg-blue-50/60 rounded-xl">
-                                        <InfinityIcon className="w-4 h-4 text-blue-500" />
-                                        <span className="text-xs text-blue-700 font-medium">Modo estoque infinito ativo — alertas de mín/máx desativados</span>
-                                    </div>
-                                )}
-                            </div>
-                        </section>
-
-                        {/* ── Visibilidade ── */}
-                        <section>
-                            <div className="bg-white border border-gray-200/80 rounded-2xl p-4">
-                                <ToggleSwitch
-                                    checked={!formData.ativo}
-                                    onChange={(val) => setFormData(prev => ({ ...prev, ativo: !val }))}
-                                    label="Ocultar do Catálogo"
-                                    sublabel="Não aparece nas vendas"
-                                    dangerous
-                                />
-                            </div>
-                        </section>
-
-                    </form>
-                </div>
-
-                {/* ─── Footer ─── */}
-                <div className="px-6 py-4 border-t border-gray-100 bg-white flex justify-end gap-3">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="h-10 px-5 text-sm font-semibold text-text-dim bg-surface hover:bg-gray-200 rounded-2xl transition-colors"
-                    >
-                        Cancelar
-                    </button>
-                    <button
-                        type="submit"
-                        form="part-form"
-                        className="h-10 px-6 text-sm font-semibold text-white bg-primary hover:bg-[#E63900] active:scale-[0.97] rounded-2xl transition-all shadow-sm shadow-primary/20 flex items-center gap-2"
-                    >
-                        <Save className="w-4 h-4" />
-                        {initialData ? 'Salvar Alterações' : 'Cadastrar Peça'}
-                    </button>
-                </div>
-
-            </div>
-        </div>
+                        {/* Footer */}
+                        <div className="shrink-0 px-4 sm:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:py-4 border-t border-gray-100 bg-white flex gap-2 sm:gap-3 sm:justify-end">
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                disabled={saving}
+                                className="h-12 sm:h-11 px-5 text-sm font-semibold text-text-dim bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors disabled:opacity-50"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                type="submit"
+                                form="part-form"
+                                disabled={saving}
+                                className="flex-1 sm:flex-none h-12 sm:h-11 px-6 text-sm font-semibold text-white bg-primary hover:bg-[#E63900] active:scale-[0.98] rounded-xl transition shadow-sm shadow-primary/20 flex items-center justify-center gap-2 disabled:opacity-70"
+                            >
+                                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                                {saving ? 'Salvando...' : initialData ? 'Salvar alterações' : 'Cadastrar peça'}
+                            </button>
+                        </div>
+                    </motion.div>
+                </motion.div>
+            )}
+        </AnimatePresence>
     );
 };
 

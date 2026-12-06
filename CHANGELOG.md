@@ -2,6 +2,28 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [4.5.0] - 2026-12-06
+
+### Alterado
+- Modal de cadastro de peças redesenhado, sem mudar o que é salvo no banco:
+  - Seções em cartões (Identificação, Preço e estoque, Motos compatíveis, Detalhes e visibilidade), com espaçamento uniforme e dicas curtas nos campos de estoque.
+  - Todos os seletores seguem o mesmo padrão com busca: categoria, subcategoria, marca e fornecedor. Navegação por teclado (↑/↓, Enter, Esc) e botão para limpar.
+  - Estoque atual, mínimo e máximo com botões − e +. Preço com prefixo R$ e teclado numérico no celular.
+  - Modelos compatíveis em chips com marcação visível e filtro quando há mais de 8 modelos.
+  - Visibilidade virou "Visível no catálogo" (ligado por padrão), com o efeito explicado ao desligar.
+  - Prévia da imagem ao lado do campo de URL.
+  - No celular, abre como painel de baixo para cima, com rodapé fixo, botões de 48px e respeito à área segura do iPhone. Campos com fonte de 16px para o iOS não dar zoom.
+  - Animações curtas (até 240ms, só opacidade e deslocamento). Com "reduzir movimento" ativo no sistema, viram apenas fade.
+  - Fecha com Esc ou tocando fora. Trava a rolagem da página por trás. Botão de salvar mostra "Salvando..." e evita duplo clique.
+- Componentes do formulário extraídos para `src/components/part-editor/`.
+
+### Adicionado
+- Campo de subcategoria no cadastro (a coluna já existia e era usada na busca e na exportação, mas não dava para editar).
+
+### Corrigido
+- Peças com categoria fora da lista configurada no aparelho (ex.: "Rolamentos", "Apoio", que só existem nas peças) abriam com a categoria em branco e não podiam ser salvas sem trocar a categoria. A categoria atual agora sempre aparece.
+- Estoque máximo menor que o mínimo agora é bloqueado com aviso no campo.
+
 ## [4.4.1] - 2026-12-06
 
 ### Corrigido
