@@ -1,11 +1,28 @@
 import React from 'react';
-import { Tag, Building, Box, Edit2, Trash2, AlertCircle, CheckCircle2, Package } from 'lucide-react';
+import { Tag, Building, Box, Edit2, Trash2, AlertCircle, CheckCircle2, Package, EyeOff } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 import { motion } from 'framer-motion';
+import { useIsDesktop } from '../hooks/useMediaQuery';
+import PartCardCompact from './part-card/PartCardCompact';
+import { FALLBACK_IMAGE } from './part-card/stockStatus';
 
 const PartCard = ({ item, onEdit, onDelete }) => {
     const { privacyMode, infiniteStockMode } = useSettings();
+    const isDesktop = useIsDesktop();
     const isLowStock = !infiniteStockMode && item.quantidade_estoque <= (item.estoque_minimo || 0);
+
+    if (!isDesktop) {
+        return (
+            <PartCardCompact
+                item={item}
+                privacyMode={privacyMode}
+                infiniteStockMode={infiniteStockMode}
+                isLowStock={isLowStock}
+                onEdit={onEdit}
+                onDelete={onDelete}
+            />
+        );
+    }
 
     return (
         <motion.div
@@ -25,7 +42,7 @@ const PartCard = ({ item, onEdit, onDelete }) => {
                         transition={{ duration: 0.5 }}
                         onError={(e) => {
                             e.target.onerror = null;
-                            e.target.src = 'https://qmknlcsxnyeqmfjlnhml.supabase.co/storage/v1/object/public/stokos-images/stokos_icon.png';
+                            e.target.src = FALLBACK_IMAGE;
                         }}
                     />
                 ) : (

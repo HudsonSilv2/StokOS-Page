@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Database, HardDrive, TrendingUp, Settings, ShoppingCart, Pencil, Check, X, Users, ChevronRight, ArrowDownRight } from 'lucide-react';
+import { Database, HardDrive, TrendingUp, ShoppingCart, Pencil, Check, X, Users, ChevronRight, ArrowDownRight } from 'lucide-react';
 import ModelSelectorModal from '../components/ModelSelectorModal';
+import SettingsButton from '../components/SettingsButton';
 import CriticalStockModal from '../components/CriticalStockModal';
 import ComandaModal from '../components/ComandaModal';
 import LoginScreen from '../components/LoginScreen';
@@ -252,22 +253,7 @@ const Home = () => {
                     </div>
                 </div>
                 <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 border-gray-100 pt-3 sm:pt-0">
-                    <motion.button
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={() => navigate('/settings')}
-                        title="Configurações do Sistema"
-                        className="flex items-center gap-2 p-2.5 text-gray-500 hover:text-blue-600 bg-white/80 backdrop-blur-md border border-gray-100 hover:border-blue-200 rounded-2xl transition-all duration-300 group shadow-sm hover:shadow-lg hover:shadow-blue-500/10"
-                    >
-                        <motion.div
-                            whileHover={{ rotate: 180, scale: 1.2 }}
-                            transition={{ type: "spring", stiffness: 260, damping: 20 }}
-                            className="flex items-center justify-center"
-                        >
-                            <Settings className="w-5 h-5" />
-                        </motion.div>
-                        <span className="text-[10px] font-bold uppercase tracking-widest sm:hidden">Ajustes</span>
-                    </motion.button>
+                    <SettingsButton label="Ajustes" labelClassName="sm:hidden" />
                     <motion.button 
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.95 }}
