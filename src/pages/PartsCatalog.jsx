@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Package, ChevronDown, ChevronUp, Loader2, Plus, Settings, ShoppingCart, AlertTriangle, FileOutput } from 'lucide-react';
+import { ArrowLeft, Package, ChevronDown, ChevronUp, Loader2, Plus, ShoppingCart, FileOutput } from 'lucide-react';
 import SearchBar from '../components/SearchBar';
+import SettingsButton from '../components/SettingsButton';
 import PartCard from '../components/PartCard';
 import PartEditorModal from '../components/PartEditorModal';
 import ComandaModal from '../components/ComandaModal';
@@ -207,36 +208,23 @@ const PartsCatalog = () => {
     }, [items]);
 
     return (
-        <div className="flex-1 bg-slate-50 min-h-screen animate-fade-in w-full pb-16">
+        <div className="flex-1 bg-slate-50 min-h-screen animate-fade-in w-full pb-28 lg:pb-16">
 
             <div className="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-sm flex items-center justify-between">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex-1 relative">
-                    <motion.button
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.9 }}
-                        className="absolute right-4 sm:right-6 lg:right-8 top-5 p-2.5 text-gray-400 hover:text-blue-600 bg-white/80 backdrop-blur-md border border-gray-100 hover:border-blue-200 rounded-2xl transition-all duration-300 shadow-sm hover:shadow-lg hover:shadow-blue-500/10 group"
-                        title="Configurações do Sistema"
-                        onClick={() => navigate('/settings')}
-                    >
-                        <motion.div
-                            whileHover={{ rotate: 180, scale: 1.2 }}
-                            transition={{ type: "spring", stiffness: 260, damping: 20 }}
-                        >
-                            <Settings className="w-5 h-5" />
-                        </motion.div>
-                    </motion.button>
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 lg:py-5 flex-1 relative">
+                    <SettingsButton className="absolute right-4 sm:right-6 lg:right-8 top-3 lg:top-5" />
 
                     <motion.button
                         whileHover={{ x: -2 }}
                         whileTap={{ scale: 0.95 }}
                         onClick={() => navigate('/')}
-                        className="flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-blue-600 transition-colors mb-5 w-fit"
+                        className="flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-blue-600 transition-colors py-2.5 lg:py-0 mb-2 lg:mb-5 w-fit"
                     >
                         <ArrowLeft className="w-4 h-4" />
                         Voltar para Dashboard
                     </motion.button>
 
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 lg:gap-5">
                         <div onClick={() => setIsModelModalOpen(true)} className="cursor-pointer group">
                             <h1 className="text-2xl font-bold text-gray-900 capitalize tracking-tight flex items-center gap-3 group-hover:text-blue-600 transition-colors">
                                 {selectedModel}
@@ -285,7 +273,7 @@ const PartsCatalog = () => {
                 </div>
             </div>
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-8">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 lg:py-8 flex flex-col gap-6 lg:gap-8">
                 {loading ? (
                     <div className="flex flex-col items-center justify-center py-20 animate-fade-in">
                         <Loader2 className="w-8 h-8 text-blue-600 animate-spin mb-4" />
@@ -305,7 +293,7 @@ const PartsCatalog = () => {
                         return (
                             <div key={category} className="animate-slide-up" style={{ animationDelay: `${index * 50}ms` }}>
                                 <div
-                                    className="flex items-center justify-between cursor-pointer group mb-4 bg-white p-3 px-5 rounded-lg border border-gray-200 shadow-sm hover:border-blue-300 transition-colors"
+                                    className="flex items-center justify-between cursor-pointer group mb-3 lg:mb-4 bg-white p-3 px-4 lg:px-5 rounded-lg border border-gray-200 shadow-sm hover:border-blue-300 transition-colors"
                                     onClick={() => toggleCategory(category)}
                                 >
                                     <div className="flex items-center gap-3">
@@ -321,7 +309,8 @@ const PartsCatalog = () => {
                                     </div>
                                 </div>
 
-                                <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 transition-all duration-300 origin-top ${isCollapsed ? 'hidden opacity-0 scale-y-95' : 'block opacity-100 scale-y-100'}`}>
+                                {/* < lg: lista de cards em linha (1 coluna no celular, 2 no tablet). lg+: grade original. */}
+                                <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 lg:gap-4 transition-all duration-300 origin-top ${isCollapsed ? 'hidden opacity-0 scale-y-95' : 'block opacity-100 scale-y-100'}`}>
                                     {categoryItems.map((item) => (
                                         <PartCard
                                             key={item.id}
@@ -361,11 +350,12 @@ const PartsCatalog = () => {
 
             <button
                 onClick={() => setIsComandaOpen(true)}
-                className="fixed bottom-6 right-6 md:bottom-8 md:right-8 w-16 h-16 bg-[#FF3F00] hover:bg-[#E63900] active:scale-95 text-white rounded-2xl shadow-xl shadow-[#FF3F00]/30 flex items-center justify-center transition-all z-40 group"
+                className="fixed right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] md:right-6 md:bottom-6 lg:bottom-8 lg:right-8 w-14 h-14 lg:w-16 lg:h-16 bg-[#FF3F00] hover:bg-[#E63900] active:scale-95 text-white rounded-2xl shadow-xl shadow-[#FF3F00]/30 flex items-center justify-center transition-all z-40 group"
                 title="Ponto de Venda (Comandas)"
+                aria-label="Ponto de Venda (Comandas)"
             >
                 <ShoppingCart className="w-6 h-6 group-hover:scale-110 transition-transform" />
-                <span className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-[10px] font-black px-2 py-0.5 rounded-full border border-yellow-200">POS</span>
+                <span className="absolute -top-1.5 -right-1 lg:-top-2 lg:-right-2 bg-yellow-400 text-yellow-900 text-[9px] lg:text-[10px] font-black px-1.5 lg:px-2 py-0.5 rounded-full border border-yellow-200">POS</span>
             </button>
         </div>
     );

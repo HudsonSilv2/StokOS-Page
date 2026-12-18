@@ -2,6 +2,17 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [4.6.0] - 2026-12-18
+
+### Alterado
+- Catálogo de peças no celular e tablet (abaixo de 1024px) virou uma lista de cards em linha: imagem pequena à esquerda (80px no celular, 96px no tablet) e nome, marca, fornecedor, status, preço e estoque à direita. Uma coluna no celular, duas no tablet. Cards com sombra para ficarem "flutuando" sobre o fundo. No desktop o card continua igual.
+- Espaçamentos do cabeçalho e entre categorias reduzidos no celular e tablet.
+- Botão de carrinho (POS) no celular fica mais no canto (12px da borda, respeitando a área segura do iPhone) e um pouco menor (56px). Conteúdo ganhou espaço no fim para o botão não cobrir o último card.
+- Botão de configurações (catálogo e dashboard) extraído para `SettingsButton`: no desktop gira no hover como antes; no toque, gira ao tocar e só então abre as configurações. Animação só em CSS (transform), sem spring do framer-motion nem `backdrop-blur`, que causavam a travada no celular. Respeita "reduzir movimento".
+
+### Corrigido
+- Card de peça oculta quebrava a tela no desktop (`EyeOff` usado sem import).
+
 ## [4.5.0] - 2026-12-06
 
 ### Alterado
